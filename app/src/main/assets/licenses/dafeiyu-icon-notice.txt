@@ -1,0 +1,9 @@
+大肥鱼图标素材署名 / Attribution
+
+应用图标使用开源项目 PC2005-cloud/dsh-pet 中「大肥鱼」角色的正面立绘，经裁切、去背并重新排版为应用图标：
+- 项目：dsh-pet（桌面宠物「吃白饭的蓝色大肥鱼」）
+  https://github.com/PC2005-cloud/dsh-pet
+- 许可：MIT License，Copyright (c) 2026 PC2005-cloud
+- 本应用对素材的修改：裁切头部/上半身、去除白色背景、置于蓝色渐变背景上制作自适应图标与圆形图标。
+
+原始 MIT 许可全文见本应用 assets/licenses/dsh-pet-LICENSE.txt。
