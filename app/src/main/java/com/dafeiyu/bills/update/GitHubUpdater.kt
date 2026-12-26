@@ -212,7 +212,7 @@ object GitHubUpdater {
         }
         if (version.isBlank()) throw IllegalStateException("Release 缺少版本号")
         val title = json.optString("name").trim().ifBlank { "v$version" }
-        val notes = json.optString("body").trim()
+        val notes = cleanReleaseNotes(json.optString("body"), version)
         val htmlUrl = json.optString("html_url").trim()
         val published = formatPublishedAt(json.optString("published_at"))
         val assets = json.optJSONArray("assets")
@@ -241,6 +241,28 @@ object GitHubUpdater {
             assetUrl = assetUrl,
             assetSize = assetSize,
         )
+    }
+
+    /** 把 GitHub Release 的 Markdown 正文整理成适合 App 内直接阅读的纯文本。 */
+    private fun cleanReleaseNotes(raw: String, version: String): String {
+        val lines = raw.lines().mapNotNull { line ->
+            var text = line.trimEnd()
+            text = text.replace("**", "").replace("__", "").replace("`", "")
+            val trimmed = text.trimStart()
+            when {
+                trimmed.startsWith("### ") -> text.trimStart().removePrefix("### ").trim()
+                trimmed.startsWith("## ") -> text.trimStart().removePrefix("## ").trim()
+                trimmed.startsWith("# ") -> text.trimStart().removePrefix("# ").trim()
+                trimmed.startsWith("- ") -> text.replaceFirst("- ", "• ")
+                trimmed.startsWith("* ") -> text.replaceFirst("* ", "• ")
+                else -> text
+            }
+        }.dropWhile { it.isBlank() }.toMutableList()
+        while (lines.isNotEmpty() && lines.first().trim().lowercase() in setOf(version.lowercase(), "v${version.lowercase()}")) {
+            lines.removeAt(0)
+            while (lines.isNotEmpty() && lines.first().isBlank()) lines.removeAt(0)
+        }
+        return lines.joinToString("\n").trim()
     }
 
     private fun formatPublishedAt(raw: String): String {
