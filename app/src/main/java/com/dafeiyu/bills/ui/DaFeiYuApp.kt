@@ -193,6 +193,18 @@ fun DaFeiYuApp(
         }
     }
 
+    val openGitHubUpdate: () -> Unit = {
+        val settings = appearance
+        if (settings != null) {
+            context.startActivity(
+                Intent(context, GitHubUpdateActivity::class.java).apply {
+                    putExtra(GitHubUpdateActivity.EXTRA_THEME_PACK, settings.themePack.storageKey)
+                    putExtra(GitHubUpdateActivity.EXTRA_DARK_THEME, darkTheme)
+                },
+            )
+        }
+    }
+
     val backupRestoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -265,6 +277,7 @@ fun DaFeiYuApp(
                 onBackupRestore = openBackupRestore,
                 notificationSettings = notificationSettings,
                 onOpenNotificationSettings = openNotificationSettings,
+                onOpenUpdate = openGitHubUpdate,
                 onRefresh = refreshNow,
                 appLockEnabled = appLockEnabled,
                 onToggleAppLock = onToggleAppLock,
@@ -282,6 +295,7 @@ fun DaFeiYuApp(
                 onBackupRestore = openBackupRestore,
                 notificationSettings = notificationSettings,
                 onOpenNotificationSettings = openNotificationSettings,
+                onOpenUpdate = openGitHubUpdate,
                 onRefresh = refreshNow,
                 appLockEnabled = appLockEnabled,
                 onToggleAppLock = onToggleAppLock,

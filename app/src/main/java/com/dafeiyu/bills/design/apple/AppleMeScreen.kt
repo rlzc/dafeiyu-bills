@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dafeiyu.bills.BuildConfig
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
 import com.dafeiyu.bills.design.ThemePack
@@ -56,6 +57,7 @@ internal fun AppleMeScreen(
     onBackupRestore: () -> Unit = {},
     notificationSettings: NotificationSettings = NotificationSettings(),
     onOpenNotificationSettings: () -> Unit = {},
+    onOpenUpdate: () -> Unit = {},
     appLockEnabled: Boolean = false,
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
@@ -184,17 +186,28 @@ internal fun AppleMeScreen(
                 AppleProfileRow(
                     icon = Icons.Rounded.DarkMode,
                     title = "后台刷新",
-                    subtitle = "",
+                    subtitle = if (notificationSettings.backgroundEnabled) {
+                        "已开启 · 每 ${appleIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
+                    } else {
+                        "未开启 · 点击前往通知与后台检查设置"
+                    },
                     iconColor = palette.teal,
-                        trailing = { AppleSettingsStatus(text = "开发中", color = palette.secondaryLabel) },
+                    onClick = onOpenNotificationSettings,
+                    trailing = {
+                        AppleSettingsStatus(
+                            text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
+                            color = if (notificationSettings.backgroundEnabled) palette.green else palette.secondaryLabel,
+                        )
+                    },
                 )
                 AppleHairline(Modifier.padding(start = 50.dp))
                 AppleProfileRow(
                     icon = Icons.Rounded.SystemUpdate,
                     title = "GitHub 应用内更新",
-                    subtitle = "v0.1.0",
+                    subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
                     iconColor = palette.blue,
-                        trailing = { AppleSettingsStatus(text = "开发中", color = palette.secondaryLabel) },
+                    onClick = onOpenUpdate,
+                    trailing = { AppleSettingsStatus(text = "检查更新", color = palette.blue) },
                 )
             }
         }

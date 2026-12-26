@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dafeiyu.bills.BuildConfig
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
 import com.dafeiyu.bills.design.ThemePack
@@ -230,6 +231,7 @@ internal fun MiuixMeScreen(
     onBackupRestore: () -> Unit = {},
     notificationSettings: NotificationSettings = NotificationSettings(),
     onOpenNotificationSettings: () -> Unit = {},
+    onOpenUpdate: () -> Unit = {},
     appLockEnabled: Boolean = false,
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
@@ -392,17 +394,28 @@ internal fun MiuixMeScreen(
                 MiuixSettingRow(
                     icon = Icons.Rounded.DarkMode,
                     title = "后台刷新",
-                    subtitle = "",
+                    subtitle = if (notificationSettings.backgroundEnabled) {
+                        "已开启 · 每 ${miuixIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
+                    } else {
+                        "未开启 · 点击前往通知与后台检查设置"
+                    },
                     accent = colors.primary,
-                        trailing = { MiuixSettingsStatus(text = "开发中", color = colors.onSurfaceVariantSummary) },
+                    onClick = onOpenNotificationSettings,
+                    trailing = {
+                        MiuixSettingsStatus(
+                            text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
+                            color = if (notificationSettings.backgroundEnabled) colors.primary else colors.onSurfaceVariantSummary,
+                        )
+                    },
                 )
                 MiuixDivider()
                 MiuixSettingRow(
                     icon = Icons.Rounded.SystemUpdate,
                     title = "GitHub 应用内更新",
-                    subtitle = "v0.1.0",
+                    subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
                     accent = Color(0xFF7C5CFC),
-                        trailing = { MiuixSettingsStatus(text = "开发中", color = colors.onSurfaceVariantSummary) },
+                    onClick = onOpenUpdate,
+                    trailing = { MiuixSettingsStatus(text = "检查更新", color = Color(0xFF7C5CFC)) },
                 )
             }
         }
