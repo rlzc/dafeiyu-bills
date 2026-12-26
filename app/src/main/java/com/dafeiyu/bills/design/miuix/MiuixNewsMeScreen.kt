@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -229,6 +230,7 @@ internal fun MiuixMeScreen(
     onAppearanceModeChange: (AppearanceMode) -> Unit,
     onManageAccounts: () -> Unit = {},
     onBackupRestore: () -> Unit = {},
+    onOpenConsoleTools: () -> Unit = {},
     notificationSettings: NotificationSettings = NotificationSettings(),
     onOpenNotificationSettings: () -> Unit = {},
     onOpenUpdate: () -> Unit = {},
@@ -340,6 +342,15 @@ internal fun MiuixMeScreen(
                     accent = colors.primary,
                     onClick = onManageAccounts,
                     trailing = { MiuixSettingsStatus(text = "管理", color = colors.primary) },
+                )
+                MiuixDivider()
+                MiuixSettingRow(
+                    icon = Icons.Rounded.Tune,
+                    title = "控制台操作",
+                    subtitle = "自动充值 · API Key 管理",
+                    accent = Color(0xFF12A8B8),
+                    onClick = onOpenConsoleTools,
+                    trailing = { MiuixSettingsStatus(text = "进入", color = Color(0xFF12A8B8)) },
                 )
                 MiuixDivider()
                 MiuixSettingRow(

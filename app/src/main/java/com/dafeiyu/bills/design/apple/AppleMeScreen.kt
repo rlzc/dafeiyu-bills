@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ internal fun AppleMeScreen(
     onAppearanceModeChange: (AppearanceMode) -> Unit,
     onManageAccounts: () -> Unit = {},
     onBackupRestore: () -> Unit = {},
+    onOpenConsoleTools: () -> Unit = {},
     notificationSettings: NotificationSettings = NotificationSettings(),
     onOpenNotificationSettings: () -> Unit = {},
     onOpenUpdate: () -> Unit = {},
@@ -132,6 +134,15 @@ internal fun AppleMeScreen(
                     iconColor = palette.blue,
                     onClick = onManageAccounts,
                     trailing = { AppleSettingsStatus(text = "管理", color = palette.blue) },
+                )
+                AppleHairline(Modifier.padding(start = 50.dp))
+                AppleProfileRow(
+                    icon = Icons.Rounded.Tune,
+                    title = "控制台操作",
+                    subtitle = "自动充值 · API Key 管理",
+                    iconColor = palette.teal,
+                    onClick = onOpenConsoleTools,
+                    trailing = { AppleSettingsStatus(text = "进入", color = palette.teal) },
                 )
                 AppleHairline(Modifier.padding(start = 50.dp))
                 AppleProfileRow(

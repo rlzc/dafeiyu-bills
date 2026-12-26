@@ -205,6 +205,18 @@ fun DaFeiYuApp(
         }
     }
 
+    val openConsoleTools: () -> Unit = {
+        val settings = appearance
+        if (settings != null) {
+            context.startActivity(
+                Intent(context, ConsoleToolsActivity::class.java).apply {
+                    putExtra(ConsoleToolsActivity.EXTRA_THEME_PACK, settings.themePack.storageKey)
+                    putExtra(ConsoleToolsActivity.EXTRA_DARK_THEME, darkTheme)
+                },
+            )
+        }
+    }
+
     val backupRestoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -275,6 +287,7 @@ fun DaFeiYuApp(
                 onAddAccount = { showAddDialog = true },
                 onManageAccounts = openAccountManager,
                 onBackupRestore = openBackupRestore,
+                onOpenConsoleTools = openConsoleTools,
                 notificationSettings = notificationSettings,
                 onOpenNotificationSettings = openNotificationSettings,
                 onOpenUpdate = openGitHubUpdate,
@@ -293,6 +306,7 @@ fun DaFeiYuApp(
                 onAddAccount = { showAddDialog = true },
                 onManageAccounts = openAccountManager,
                 onBackupRestore = openBackupRestore,
+                onOpenConsoleTools = openConsoleTools,
                 notificationSettings = notificationSettings,
                 onOpenNotificationSettings = openNotificationSettings,
                 onOpenUpdate = openGitHubUpdate,

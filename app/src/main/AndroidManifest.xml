@@ -53,6 +53,12 @@
             android:theme="@style/Theme.DaFeiYuBills"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ui.ConsoleToolsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|uiMode"
+            android:theme="@style/Theme.DaFeiYuBills"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ui.AccountManagerActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|uiMode"
