@@ -50,10 +50,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.bills.integration.AutoRechargeUpdate
 import com.dafeiyu.bills.integration.DeepSeekApiKey
+import com.dafeiyu.bills.integration.DeepSeekBalanceAlerts
+import com.dafeiyu.bills.integration.DeepSeekFapiaoApplyRequest
+import com.dafeiyu.bills.integration.DeepSeekFapiaoRecord
+import com.dafeiyu.bills.integration.DeepSeekProject
+import com.dafeiyu.bills.integration.OpenCodePaymentMethod
+import com.dafeiyu.bills.model.Currency
+import com.dafeiyu.bills.model.formatMoney
 import com.dafeiyu.bills.session.StoredSession
 import com.dafeiyu.bills.ui.AutoRechargeDraft
 import com.dafeiyu.bills.ui.AutoRechargeUiState
+import com.dafeiyu.bills.ui.ConsoleToolsCallbacks
+import com.dafeiyu.bills.ui.ConsoleToolsScreenState
+import com.dafeiyu.bills.ui.DeepSeekAlertsUiState
+import com.dafeiyu.bills.ui.DeepSeekFapiaoUiState
 import com.dafeiyu.bills.ui.DeepSeekKeysUiState
+import com.dafeiyu.bills.ui.DeepSeekProjectsUiState
+import com.dafeiyu.bills.ui.DeepSeekRefundUiState
+import com.dafeiyu.bills.ui.OpenCodeRefundUiState
+import com.dafeiyu.bills.ui.PaymentMethodsUiState
 import com.dafeiyu.bills.ui.formatConsoleDate
 import com.dafeiyu.bills.ui.formatConsoleTimestamp
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
@@ -69,23 +84,21 @@ internal fun MiuixConsoleToolsScreen(
     deepSeekAccounts: List<StoredSession>,
     selectedOpenCodeIndex: Int,
     selectedDeepSeekIndex: Int,
-    autoState: AutoRechargeUiState,
-    keysState: DeepSeekKeysUiState,
-    onBack: () -> Unit,
-    onSectionChange: (Int) -> Unit,
-    onSelectOpenCode: (Int) -> Unit,
-    onSelectDeepSeek: (Int) -> Unit,
-    onRefresh: () -> Unit,
-    onSaveAutoRecharge: (AutoRechargeUpdate) -> Unit,
-    onCreateKey: () -> Unit,
-    onRenameKey: (DeepSeekApiKey) -> Unit,
-    onDeleteKey: (DeepSeekApiKey) -> Unit,
+    state: ConsoleToolsScreenState,
+    callbacks: ConsoleToolsCallbacks,
 ) {
     val colors = MiuixTheme.colorScheme
     val activeAccounts = if (section == 0) openCodeAccounts else deepSeekAccounts
-    val busy = when (section) {
-        0 -> autoState.loading || autoState.busy
-        else -> keysState.loading || keysState.busy
+    val busy = if (section == 0) {
+        state.autoRecharge.loading || state.autoRecharge.busy ||
+            state.paymentMethods.loading || state.paymentMethods.busy ||
+            state.openCodeRefund.loading || state.openCodeRefund.busy
+    } else {
+        state.deepSeekKeys.loading || state.deepSeekKeys.busy ||
+            state.deepSeekAlerts.loading || state.deepSeekAlerts.busy ||
+            state.deepSeekProjects.loading || state.deepSeekProjects.busy ||
+            state.deepSeekFapiao.loading || state.deepSeekFapiao.busy ||
+            state.deepSeekRefund.loading || state.deepSeekRefund.busy
     }
     Box(modifier = Modifier.fillMaxSize().background(colors.surface)) {
         LazyColumn(
@@ -108,7 +121,7 @@ internal fun MiuixConsoleToolsScreen(
                             .size(44.dp)
                             .clip(CircleShape)
                             .background(colors.surfaceContainerHigh)
-                            .clickable(role = Role.Button, onClick = onBack),
+                            .clickable(role = Role.Button, onClick = callbacks.onBack),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -132,7 +145,7 @@ internal fun MiuixConsoleToolsScreen(
                             .size(40.dp)
                             .clip(CircleShape)
                             .background(colors.surfaceContainerHigh)
-                            .clickable(enabled = !busy && activeAccounts.isNotEmpty(), role = Role.Button, onClick = onRefresh),
+                            .clickable(enabled = !busy && activeAccounts.isNotEmpty(), role = Role.Button, onClick = callbacks.onRefresh),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -149,7 +162,7 @@ internal fun MiuixConsoleToolsScreen(
                 MiuixSegmentedControl(
                     options = listOf("OpenCode", "DeepSeek"),
                     selectedIndex = section,
-                    onSelected = onSectionChange,
+                    onSelected = callbacks.onSectionChange,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -175,36 +188,105 @@ internal fun MiuixConsoleToolsScreen(
                         MiuixAccountPicker(
                             accounts = activeAccounts,
                             selectedIndex = if (section == 0) selectedOpenCodeIndex else selectedDeepSeekIndex,
-                            onSelected = if (section == 0) onSelectOpenCode else onSelectDeepSeek,
+                            onSelected = if (section == 0) callbacks.onSelectOpenCode else callbacks.onSelectDeepSeek,
                         )
                     }
                 }
                 if (section == 0) {
-                    item { MiuixAutoRechargeCard(autoState, onSaveAutoRecharge) }
+                    item { MiuixConsoleSectionHeader("自动充值") }
+                    item { MiuixAutoRechargeCard(state.autoRecharge, callbacks.onSaveAutoRecharge) }
+                    item { MiuixConsoleSectionHeader("支付方式") }
+                    item {
+                        MiuixPaymentMethodsCard(
+                            state = state.paymentMethods,
+                            onSetDefault = callbacks.onSetDefaultPayment,
+                            onRemove = callbacks.onRemovePayment,
+                            onOpenBilling = callbacks.onOpenBillingWeb,
+                        )
+                    }
+                    item { MiuixConsoleSectionHeader("额度退款") }
+                    item {
+                        MiuixCreditRefundCard(
+                            state = state.openCodeRefund,
+                            onRequestRefund = callbacks.onRequestCreditRefund,
+                            onOpenBilling = callbacks.onOpenBillingWeb,
+                        )
+                    }
+                    item { MiuixConsoleSectionHeader("账单与 API Key") }
+                    item {
+                        MiuixConsoleLinksCard(
+                            title = "更多账单操作",
+                            subtitle = "在应用内完成充值、添加支付方式、查看发票等官方流程。",
+                            primaryLabel = "打开账单页",
+                            onPrimary = callbacks.onOpenBillingWeb,
+                            secondaryLabel = "管理服务账号 / API Key",
+                            onSecondary = callbacks.onOpenApiKeysWeb,
+                        )
+                    }
                 } else {
-                    item { MiuixApiKeySummaryCard(keysState, onCreateKey) }
+                    item { MiuixConsoleSectionHeader("API Key") }
+                    item { MiuixApiKeySummaryCard(state.deepSeekKeys, callbacks.onCreateKey) }
                     when {
-                        keysState.loading && keysState.result == null -> item { MiuixLoadingCard("正在读取 API Key…") }
-                        keysState.error != null && keysState.result == null -> item {
-                            MiuixErrorCard(keysState.error, onRefresh)
+                        state.deepSeekKeys.loading && state.deepSeekKeys.result == null -> item { MiuixLoadingCard("正在读取 API Key…") }
+                        state.deepSeekKeys.error != null && state.deepSeekKeys.result == null -> item {
+                            MiuixErrorCard(state.deepSeekKeys.error, callbacks.onRefresh)
                         }
-                        keysState.result?.keys?.isEmpty() == true -> item {
+                        state.deepSeekKeys.result?.keys?.isEmpty() == true -> item {
                             MiuixEmptyCard("还没有 API Key")
                         }
-                        keysState.result != null -> {
+                        state.deepSeekKeys.result != null -> {
                             items(
-                                items = keysState.result.keys,
+                                items = state.deepSeekKeys.result.keys,
                                 key = { key ->
                                     "${key.id}|${key.trackingId}|${key.name}|${key.createdAtSeconds}"
                                 },
                             ) { key ->
                                 MiuixApiKeyCard(
                                     key = key,
-                                    onRename = { onRenameKey(key) },
-                                    onDelete = { onDeleteKey(key) },
+                                    onRename = { callbacks.onRenameKey(key) },
+                                    onDelete = { callbacks.onDeleteKey(key) },
                                 )
                             }
                         }
+                    }
+                    item { MiuixConsoleSectionHeader("余额提醒") }
+                    item { MiuixBalanceAlertsCard(state.deepSeekAlerts, callbacks.onSaveBalanceAlerts) }
+                    item { MiuixConsoleSectionHeader("项目") }
+                    item {
+                        MiuixProjectsCard(
+                            state = state.deepSeekProjects,
+                            onCreate = callbacks.onCreateProject,
+                            onRename = callbacks.onRenameProject,
+                            onEditDescription = callbacks.onEditProjectDescription,
+                            onArchive = callbacks.onArchiveProject,
+                        )
+                    }
+                    item { MiuixConsoleSectionHeader("发票") }
+                    item {
+                        MiuixFapiaoCard(
+                            state = state.deepSeekFapiao,
+                            onApply = callbacks.onApplyFapiao,
+                            onVoid = callbacks.onVoidFapiao,
+                            onOpenUrl = callbacks.onOpenFapiaoUrl,
+                        )
+                    }
+                    item { MiuixConsoleSectionHeader("退款") }
+                    item {
+                        MiuixDeepSeekRefundCard(
+                            state = state.deepSeekRefund,
+                            onRequestRefund = callbacks.onRequestRefund,
+                        )
+                    }
+                    item { MiuixConsoleSectionHeader("充值") }
+                    item {
+                        MiuixConsoleLinksCard(
+                            title = "充值与其他账号操作",
+                            subtitle = "充值支付、实名认证和模型申请在应用内网页中完成。",
+                            primaryLabel = "打开充值页",
+                            onPrimary = callbacks.onOpenTopUpWeb,
+                            secondaryLabel = "身份 / 模型申请",
+                            onSecondary = callbacks.onOpenVerificationWeb,
+                        )
                     }
                 }
             }
@@ -526,7 +608,7 @@ private fun MiuixApiKeyCard(
 }
 
 @Composable
-private fun MiuixSmallAction(
+internal fun MiuixSmallAction(
     text: String,
     color: Color,
     onClick: () -> Unit,

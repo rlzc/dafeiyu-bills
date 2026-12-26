@@ -139,7 +139,7 @@ internal fun AppleMeScreen(
                 AppleProfileRow(
                     icon = Icons.Rounded.Tune,
                     title = "控制台操作",
-                    subtitle = "自动充值 · API Key 管理",
+                    subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
                     iconColor = palette.teal,
                     onClick = onOpenConsoleTools,
                     trailing = { AppleSettingsStatus(text = "进入", color = palette.teal) },

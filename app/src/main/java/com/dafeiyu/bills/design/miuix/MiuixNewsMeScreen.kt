@@ -347,7 +347,7 @@ internal fun MiuixMeScreen(
                 MiuixSettingRow(
                     icon = Icons.Rounded.Tune,
                     title = "控制台操作",
-                    subtitle = "自动充值 · API Key 管理",
+                    subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
                     accent = Color(0xFF12A8B8),
                     onClick = onOpenConsoleTools,
                     trailing = { MiuixSettingsStatus(text = "进入", color = Color(0xFF12A8B8)) },
