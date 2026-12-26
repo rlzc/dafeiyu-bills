@@ -85,6 +85,8 @@ enum class BillKind {
     USAGE,
     REFUND,
     ADJUSTMENT,
+    ORDER,
+    INVOICE,
 }
 
 data class BillEntry(
@@ -96,6 +98,7 @@ data class BillEntry(
     val amount: BigDecimal,
     val currency: Currency,
     val kind: BillKind,
+    val sortTimestamp: Long = 0L,
 )
 
 data class AnnouncementEntry(

@@ -1,10 +1,12 @@
 package com.dafeiyu.bills.integration
 
+import com.dafeiyu.bills.model.Currency
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -84,6 +86,82 @@ fun BigDecimal.fractionOf(denominator: BigDecimal): Float {
 fun microCentsToDollars(value: BigDecimal): BigDecimal =
     value.divide(BigDecimal("100000000"), 4, RoundingMode.HALF_UP).roundMoney()
 
+fun minorUnitsToAmount(value: BigDecimal): BigDecimal =
+    value.divide(BigDecimal(100), 2, RoundingMode.HALF_UP)
+
+fun parseObjectsFromJsonBody(body: String, vararg keys: String): List<JSONObject> {
+    val trimmed = body.trim()
+    if (trimmed.isEmpty()) return emptyList()
+    if (trimmed.startsWith("[")) {
+        return runCatching { JSONArray(trimmed).objects() }.getOrDefault(emptyList())
+    }
+    val root = runCatching { JSONObject(trimmed) }.getOrNull() ?: return emptyList()
+    val queue = ArrayDeque<JSONObject>()
+    queue.add(root)
+    var visited = 0
+    while (queue.isNotEmpty() && visited < 24) {
+        val current = queue.removeFirst()
+        visited++
+        for (key in keys) {
+            val value = current.opt(key)
+            if (value is JSONArray) return value.objects()
+        }
+        when (val data = current.opt("data")) {
+            is JSONArray -> return data.objects()
+            is JSONObject -> queue.add(data)
+        }
+        for (containerKey in listOf("result", "payload", "response")) {
+            (current.opt(containerKey) as? JSONObject)?.let(queue::add)
+        }
+    }
+    return emptyList()
+}
+
+fun parseCurrency(value: String?, fallback: Currency): Currency = when (value?.trim()?.uppercase()) {
+    "USD", "US$", "$" -> Currency.USD
+    "CNY", "RMB", "CN¥", "¥" -> Currency.CNY
+    else -> fallback
+}
+
+fun parseEpochMillis(value: String?): Long? {
+    val raw = value?.trim().orEmpty()
+    if (raw.isEmpty() || raw == "null") return null
+    val numeric = raw.toBigDecimalOrNull()
+    if (numeric != null) {
+        val longValue = numeric.toLong()
+        if (longValue <= 0L) return null
+        return if (longValue < 100_000_000_000L) longValue * 1000L else longValue
+    }
+    val instant = runCatching { Instant.parse(raw) }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(raw).toInstant() }.getOrNull()
+    if (instant != null) return instant.toEpochMilli()
+    val local = runCatching { LocalDateTime.parse(raw, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(raw, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(raw, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS")) }.getOrNull()
+    if (local != null) return local.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    return runCatching {
+        java.time.LocalDate.parse(raw.take(10)).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }.getOrNull()
+}
+
+fun JSONObject.epochMillis(vararg names: String): Long? {
+    for (name in names) {
+        val parsed = when (val value = opt(name)) {
+            is Number -> parseEpochMillis(value.toString())
+            is String -> parseEpochMillis(value)
+            else -> null
+        }
+        if (parsed != null) return parsed
+    }
+    return null
+}
+
+fun formatDateLabel(timestampMillis: Long?): String =
+    timestampMillis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+            .format(DateTimeFormatter.ofPattern("MM/dd"))
+    }.orEmpty()
+
 fun parseResetCaption(value: String?, fallback: String = "重置时间未知"): String {
     if (value.isNullOrBlank()) return fallback
     val parsed = runCatching { Instant.parse(value) }.getOrNull()
@@ -102,10 +180,8 @@ fun parseResetCaption(value: String?, fallback: String = "重置时间未知"): 
 
 fun parseDateLabel(value: String?): String {
     if (value.isNullOrBlank()) return ""
-    val date = runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-        ?: runCatching { java.time.LocalDate.parse(value.take(10)) }.getOrNull()
-        ?: return value.take(10)
-    return date.format(DateTimeFormatter.ofPattern("MM/dd"))
+    parseEpochMillis(value)?.let { return formatDateLabel(it) }
+    return value.trim().take(10)
 }
 
 fun currentTimeLabel(): String = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))

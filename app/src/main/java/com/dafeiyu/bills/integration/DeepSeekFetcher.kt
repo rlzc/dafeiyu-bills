@@ -5,6 +5,8 @@ import android.webkit.WebSettings
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.AccountOverview
 import com.dafeiyu.bills.model.BalancePart
+import com.dafeiyu.bills.model.BillEntry
+import com.dafeiyu.bills.model.BillKind
 import com.dafeiyu.bills.model.Currency
 import com.dafeiyu.bills.model.DailyUsagePoint
 import com.dafeiyu.bills.model.ModelUsageStat
@@ -116,6 +118,11 @@ class DeepSeekFetcher(context: Context) {
             balanceParts = balanceParts,
         )
         val usage = runCatching { fetchUsage(token, cookie, primaryCurrencyCode) }.getOrNull()
+        val bills = buildList {
+            addAll(runCatching { fetchBills(token, cookie, session.id) }.getOrDefault(emptyList()))
+            addAll(runCatching { fetchFapiaoHistory(token, cookie, session.id) }.getOrDefault(emptyList()))
+            addAll(runCatching { fetchRefundHistory(token, cookie, session.id) }.getOrDefault(emptyList()))
+        }.distinctBy { it.id }
         return FetchedAccountData(
             account = account,
             periodCost = periodCost,
@@ -123,7 +130,210 @@ class DeepSeekFetcher(context: Context) {
             budgetSpent = periodCost,
             dailyUsage = emptyList(),
             usage = usage,
+            bills = bills,
         )
+    }
+
+    private fun fetchBills(token: String, cookie: String, sessionId: String): List<BillEntry> {
+        val envelope = getApiEnvelope(
+            "/auth-api/v0/users/get_all_invoice",
+            token,
+            cookie,
+            "https://platform.deepseek.com/transactions",
+        )
+        val biz = extractBizData(envelope)
+        val invoices = biz.optJSONObject("invoices") ?: biz.deepFindObject("invoices") ?: biz
+        val result = mutableListOf<BillEntry>()
+
+        invoices.optJSONArray("payment_orders")?.objects().orEmpty().forEachIndexed { index, item ->
+            val orderId = item.optString("payment_order_id").ifBlank { "idx-$index" }
+            val rawAmount = item.decimal("amount") ?: return@forEachIndexed
+            val status = item.optString("payment_order_status").uppercase()
+            val refunded = item.optBoolean("refunded", false) || status == "REFUNDED"
+            val currency = parseCurrency(item.optString("currency"), Currency.CNY)
+            val timestamp = item.epochMillis("paid_at", "inserted_at")
+            val channel = paymentChannelLabel(item.opt("payment_channel")?.toString().orEmpty())
+            val detail = listOfNotNull(channel, paymentStatusLabel(status, refunded))
+                .joinToString(" · ")
+                .ifBlank { "充值订单" }
+            val (title, kind, amount) = when {
+                refunded -> Triple("账户充值", BillKind.ORDER, rawAmount.abs())
+                status == "SUCCESS" -> Triple("账户充值", BillKind.TOP_UP, rawAmount.abs())
+                else -> Triple("充值订单", BillKind.ORDER, rawAmount.abs())
+            }
+            result += BillEntry(
+                id = "ds-$sessionId-payment-$orderId",
+                platform = Platform.DEEPSEEK,
+                title = title,
+                detail = detail,
+                dateLabel = formatDateLabel(timestamp).ifBlank { parseDateLabel(item.optString("inserted_at")) },
+                amount = amount.roundMoney(),
+                currency = currency,
+                kind = kind,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+
+        invoices.optJSONArray("bonus_orders")?.objects().orEmpty().forEachIndexed { index, item ->
+            val bonusId = item.optString("id").ifBlank { "idx-$index" }
+            val amount = item.decimal("amount") ?: return@forEachIndexed
+            if (amount <= BigDecimal.ZERO) return@forEachIndexed
+            val currency = parseCurrency(item.optString("currency"), Currency.CNY)
+            val timestamp = item.epochMillis("inserted_at")
+            val status = item.optString("bonus_order_status").uppercase()
+            val note = item.optJSONObject("note")?.let { note ->
+                note.optString("zh").ifBlank { note.optString("en") }.takeIf { it.isNotBlank() }
+            }
+            val expiresLabel = formatDateLabel(item.epochMillis("expires_at"))
+                .takeIf { it.isNotBlank() && status == "ACTIVE" }
+                ?.let { "$it 到期" }
+            val detail = listOfNotNull(bonusStatusLabel(status), note, expiresLabel)
+                .joinToString(" · ")
+                .ifBlank { "赠金记录" }
+            result += BillEntry(
+                id = "ds-$sessionId-bonus-$bonusId",
+                platform = Platform.DEEPSEEK,
+                title = "账户赠金",
+                detail = detail,
+                dateLabel = formatDateLabel(timestamp).ifBlank { parseDateLabel(item.optString("inserted_at")) },
+                amount = amount.roundMoney(),
+                currency = currency,
+                kind = BillKind.ADJUSTMENT,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+        return result
+    }
+
+    private fun fetchFapiaoHistory(token: String, cookie: String, sessionId: String): List<BillEntry> {
+        val envelope = getApiEnvelope(
+            "/api/v0/fapiao/history",
+            token,
+            cookie,
+            "https://platform.deepseek.com/usage",
+        )
+        val history = extractBizData(envelope).optJSONArray("history")?.objects().orEmpty()
+        return history.mapIndexedNotNull { index, item ->
+            val id = item.optString("id").ifBlank { "idx-$index" }
+            val amount = item.decimal("amount") ?: return@mapIndexedNotNull null
+            if (amount <= BigDecimal.ZERO) return@mapIndexedNotNull null
+            val status = item.optString("status").uppercase()
+            val specialStatus = item.optString("special_status").uppercase()
+            val issuedAt = item.epochMillis("issued_at")
+            val insertedAt = item.epochMillis("inserted_at")
+            val timestamp = issuedAt ?: insertedAt
+            val title = when (item.optString("income_type").uppercase()) {
+                "TOPUP" -> "充值发票"
+                "CONSUME", "CONSUMPTION" -> "消费发票"
+                else -> "DeepSeek 发票"
+            }
+            val typeLabel = when (item.optString("fapiao_type").uppercase()) {
+                "SPECIAL", "VAT_SPECIAL" -> "专用发票"
+                "ORDINARY", "VAT_ORDINARY", "NORMAL" -> "普通发票"
+                else -> null
+            }
+            val serialNo = item.optString("serial_no").takeIf { it.isNotBlank() && it != "null" }
+            val detail = listOfNotNull(
+                fapiaoStatusLabel(status, specialStatus),
+                typeLabel,
+                serialNo?.let { "No.$it" },
+            ).joinToString(" · ").ifBlank { "发票记录" }
+            BillEntry(
+                id = "ds-$sessionId-fapiao-$id",
+                platform = Platform.DEEPSEEK,
+                title = title,
+                detail = detail,
+                dateLabel = formatDateLabel(timestamp).ifBlank { "—" },
+                amount = amount.roundMoney(),
+                currency = Currency.CNY,
+                kind = BillKind.INVOICE,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+    }
+
+    private fun fetchRefundHistory(token: String, cookie: String, sessionId: String): List<BillEntry> {
+        val envelope = getApiEnvelope(
+            "/api/v0/refund/history",
+            token,
+            cookie,
+            "https://platform.deepseek.com/transactions",
+        )
+        val history = extractBizData(envelope).optJSONArray("history")?.objects().orEmpty()
+        return history.mapIndexedNotNull { index, item ->
+            val id = item.optString("id").ifBlank { "idx-$index" }
+            val expected = item.decimal("expect_amount")
+            val actual = item.decimal("actual_amount")?.takeIf { it > BigDecimal.ZERO }
+            val rawAmount = actual ?: expected ?: return@mapIndexedNotNull null
+            if (rawAmount <= BigDecimal.ZERO) return@mapIndexedNotNull null
+            val status = item.optString("status").uppercase()
+            val completed = status == "COMPLETED"
+            val timestamp = item.epochMillis("inserted_at") ?: item.epochMillis("updated_at")
+            BillEntry(
+                id = "ds-$sessionId-refund-$id",
+                platform = Platform.DEEPSEEK,
+                title = if (completed) "充值退款" else "退款申请",
+                detail = refundStatusLabel(status).ifBlank { "退款记录" },
+                dateLabel = formatDateLabel(timestamp).ifBlank { "—" },
+                amount = if (completed) rawAmount.abs().negate().roundMoney() else rawAmount.abs().roundMoney(),
+                currency = parseCurrency(item.optString("currency"), Currency.CNY),
+                kind = if (completed) BillKind.REFUND else BillKind.ORDER,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+    }
+
+    private fun extractBizData(envelope: JSONObject): JSONObject {
+        val data = envelope.optJSONObject("data") ?: envelope
+        return data.optJSONObject("biz_data") ?: data.optJSONObject("bizData") ?: data
+    }
+
+    private fun fapiaoStatusLabel(status: String, specialStatus: String): String {
+        if (specialStatus == "RED_CONFIRM_MERCHANT_CONFIRM_REQUIRED") return "待确认"
+        return when (status) {
+            "CREATED" -> "待开票"
+            "ISSUED" -> "已开具"
+            "CANCELED" -> "已取消"
+            "VOID" -> "已作废"
+            "VOIDING" -> "作废中"
+            else -> status.takeIf { it.isNotBlank() } ?: "状态未知"
+        }
+    }
+
+    private fun refundStatusLabel(status: String): String = when (status) {
+        "CREATED" -> "已创建"
+        "PROCESSING" -> "处理中"
+        "COMPLETED" -> "已完成"
+        else -> status.takeIf { it.isNotBlank() } ?: "状态未知"
+    }
+
+    private fun paymentChannelLabel(raw: String): String? = when (raw.trim().uppercase()) {
+        "ALIPAY" -> "支付宝"
+        "WECHAT", "WECHAT_PAY", "WECHAT_H5" -> "微信支付"
+        "BANK_TRANSFER" -> "银行转账"
+        "CARD" -> "银行卡"
+        "PAYPAL" -> "PayPal"
+        "GOOGLE_PAY" -> "Google Pay"
+        "APPLE_PAY" -> "Apple Pay"
+        "", "NULL" -> null
+        else -> raw.trim()
+    }
+
+    private fun paymentStatusLabel(status: String, refunded: Boolean): String = when {
+        refunded -> "已退款"
+        status == "SUCCESS" -> "支付成功"
+        status == "CREATED" -> "处理中"
+        status == "PENDING" -> "待处理"
+        status == "FAILED" -> "已取消"
+        status == "CHARGEBACK" -> "拒付中"
+        else -> status.takeIf { it.isNotBlank() } ?: "状态未知"
+    }
+
+    private fun bonusStatusLabel(status: String): String? = when (status) {
+        "ACTIVE" -> "生效中"
+        "EXPIRED" -> "已过期"
+        "EXHAUSTED" -> "已用完"
+        else -> status.takeIf { it.isNotBlank() }
     }
 
     private fun authHeaders(token: String, cookie: String, referer: String): Map<String, String> = mapOf(
@@ -135,21 +345,26 @@ class DeepSeekFetcher(context: Context) {
         "Accept-Language" to "zh-CN,zh;q=0.9,en;q=0.8",
     )
 
-    private fun getUsageJson(path: String, token: String, cookie: String): JSONObject {
+    private fun getApiEnvelope(path: String, token: String, cookie: String, referer: String): JSONObject {
         val response = NativeHttp.get(
             "https://platform.deepseek.com$path",
-            authHeaders(token, cookie, "https://platform.deepseek.com/usage"),
+            authHeaders(token, cookie, referer),
         )
         if (response.code == 401 || response.code == 403 || response.code in 300..399) {
             throw SessionExpiredException("DeepSeek 登录已失效，请重新登录")
         }
-        if (response.code !in 200..299) throw IllegalStateException("DeepSeek 用量请求失败（${response.code}）")
+        if (response.code !in 200..299) throw IllegalStateException("DeepSeek 请求失败（${response.code}）")
         val envelope = runCatching { JSONObject(response.body) }.getOrElse {
-            throw IllegalStateException("DeepSeek 用量返回了非 JSON 数据")
+            throw IllegalStateException("DeepSeek 返回了非 JSON 数据")
         }
         if (envelope.optInt("code", 0) != 0) {
-            throw IllegalStateException(envelope.optString("msg").ifBlank { "DeepSeek 用量接口返回错误" })
+            throw IllegalStateException(envelope.optString("msg").ifBlank { "DeepSeek 接口返回错误" })
         }
+        return envelope
+    }
+
+    private fun getUsageJson(path: String, token: String, cookie: String): JSONObject {
+        val envelope = getApiEnvelope(path, token, cookie, "https://platform.deepseek.com/usage")
         return envelope.optJSONObject("data")?.optJSONObject("biz_data") ?: JSONObject()
     }
 

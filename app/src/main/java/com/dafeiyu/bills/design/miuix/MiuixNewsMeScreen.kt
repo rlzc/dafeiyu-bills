@@ -267,7 +267,7 @@ internal fun MiuixMeScreen(
                             .background(colors.secondaryContainer)
                             .padding(horizontal = 9.dp, vertical = 5.dp),
                     ) {
-                        MiuixText(text = "v0.1.0", color = colors.onSecondaryContainer, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        MiuixText(text = "v${BuildConfig.VERSION_NAME}", color = colors.onSecondaryContainer, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 Spacer(Modifier.height(16.dp))

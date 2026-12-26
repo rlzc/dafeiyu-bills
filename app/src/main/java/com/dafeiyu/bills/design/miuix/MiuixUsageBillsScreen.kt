@@ -22,10 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -801,17 +803,10 @@ internal fun MiuixBillsScreen(
                     cornerRadius = 22.dp,
                 ) {
                     MiuixText(
-                        text = "账单明细尚未接入",
+                        text = if (data.bills.isEmpty()) "暂无账单记录" else "当前筛选下暂无记录",
                         color = colors.onSurface,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    MiuixText(
-                        text = "充值、订阅、退款与发票记录仍在接入中。",
-                        color = colors.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
                     )
                 }
             }
@@ -825,13 +820,15 @@ internal fun MiuixBillsScreen(
 private fun MiuixBillCard(bill: BillEntry) {
     val colors = MiuixTheme.colorScheme
     val accent = miuixPlatformAccent(bill.platform, colors.primary)
-    val positive = bill.amount.signum() >= 0
+    val inflow = bill.amount.signum() > 0 && bill.kind != BillKind.ORDER && bill.kind != BillKind.INVOICE
     val icon: ImageVector = when (bill.kind) {
         BillKind.TOP_UP -> Icons.Rounded.Add
         BillKind.SUBSCRIPTION -> Icons.Rounded.AutoGraph
         BillKind.USAGE -> Icons.Rounded.Payments
         BillKind.REFUND -> Icons.Rounded.Backup
         BillKind.ADJUSTMENT -> Icons.Rounded.AccountBalanceWallet
+        BillKind.ORDER -> Icons.Rounded.CreditCard
+        BillKind.INVOICE -> Icons.AutoMirrored.Rounded.ReceiptLong
     }
     MiuixCard(
         modifier = Modifier.fillMaxWidth(),
@@ -875,8 +872,8 @@ private fun MiuixBillCard(bill: BillEntry) {
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 MiuixText(
-                    text = (if (positive) "+" else "") + formatMoney(bill.amount, bill.currency),
-                    color = if (positive) colors.primary else colors.onSurface,
+                    text = (if (inflow) "+" else "") + formatMoney(bill.amount, bill.currency),
+                    color = if (inflow) colors.primary else colors.onSurface,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

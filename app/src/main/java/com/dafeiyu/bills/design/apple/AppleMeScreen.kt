@@ -235,7 +235,7 @@ private fun AppleBrandCard(data: DashboardData) {
                     style = AppleType.footnote.copy(color = palette.secondaryLabel),
                 )
             }
-            AppleBadge(text = "v0.1.0", color = palette.blue)
+            AppleBadge(text = "v${BuildConfig.VERSION_NAME}", color = palette.blue)
         }
         Spacer(Modifier.height(16.dp))
         AppleHairline()

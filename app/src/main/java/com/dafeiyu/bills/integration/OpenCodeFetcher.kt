@@ -4,6 +4,8 @@ import android.content.Context
 import android.webkit.WebSettings
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.AccountOverview
+import com.dafeiyu.bills.model.BillEntry
+import com.dafeiyu.bills.model.BillKind
 import com.dafeiyu.bills.model.DailyUsagePoint
 import com.dafeiyu.bills.model.ModelUsageStat
 import com.dafeiyu.bills.model.PlatformUsage
@@ -267,6 +269,11 @@ class OpenCodeFetcher(context: Context) {
             health = health,
             quotaTiers = quotaTiers,
         )
+        val bills = buildList {
+            addAll(runCatching { fetchLedger(session.id, headers) }.getOrDefault(emptyList()))
+            addAll(runCatching { fetchInvoices(session.id, headers) }.getOrDefault(emptyList()))
+            addAll(runCatching { fetchCreditInvoices(session.id, headers) }.getOrDefault(emptyList()))
+        }.distinctBy { it.id }
         return FetchedAccountData(
             account = account,
             periodCost = periodCost,
@@ -274,7 +281,171 @@ class OpenCodeFetcher(context: Context) {
             budgetSpent = budgetSpent ?: if (budgetLimit != null) periodCost else null,
             dailyUsage = dailyUsage,
             usage = platformUsage,
+            bills = bills,
         )
+    }
+
+    private fun fetchLedger(sessionId: String, headers: Map<String, String>): List<BillEntry> {
+        val items = getObjects("/api/billing/ledger", headers, "ledger", "entries", "items")
+        return items.mapIndexedNotNull { index, item ->
+            val rawType = item.optString("entryType").ifBlank { item.optString("entry_type") }
+            val amountMicroCents = item.firstDecimal("amountMicroCents", "amount_micro_cents")
+                ?: return@mapIndexedNotNull null
+            val amount = microCentsToDollars(amountMicroCents)
+            if (amount.compareTo(BigDecimal.ZERO) == 0) return@mapIndexedNotNull null
+            val timestamp = item.epochMillis("createdAt", "created_at")
+            val entryId = item.optString("id").ifBlank { "$index-${timestamp ?: 0L}" }
+            val (title, kind) = ledgerDisplay(rawType)
+            BillEntry(
+                id = "oc-$sessionId-ledger-$entryId",
+                platform = Platform.OPENCODE,
+                title = title,
+                detail = "额度流水",
+                dateLabel = formatDateLabel(timestamp).ifBlank { parseDateLabel(item.optString("createdAt")) },
+                amount = amount,
+                currency = parseCurrency(item.optString("currency"), Currency.USD),
+                kind = kind,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+    }
+
+    private fun fetchInvoices(sessionId: String, headers: Map<String, String>): List<BillEntry> {
+        val items = getObjects("/api/billing/invoices", headers, "invoices", "items")
+        return items.mapIndexedNotNull { index, item ->
+            val id = item.optString("id")
+            val status = item.optString("status").lowercase()
+            if (status == "draft") return@mapIndexedNotNull null
+            val totalMicroCents = item.firstDecimal("totalMicroCents", "total_micro_cents")
+                ?: return@mapIndexedNotNull null
+            val amount = microCentsToDollars(totalMicroCents)
+            if (amount <= BigDecimal.ZERO) return@mapIndexedNotNull null
+            val timestamp = item.epochMillis("paidAt", "issuedAt", "createdAt", "periodEnd", "periodStart")
+            val period = invoicePeriodLabel(
+                item.optString("periodStart"),
+                item.optString("periodEnd"),
+            )
+            val detail = listOfNotNull(invoiceStatusLabel(status), period)
+                .joinToString(" · ")
+                .ifBlank { "账单发票" }
+            BillEntry(
+                id = "oc-$sessionId-invoice-${id.ifBlank { "$index-${timestamp ?: 0L}" }}",
+                platform = Platform.OPENCODE,
+                title = invoiceTitle(item.optString("purpose")),
+                detail = detail,
+                dateLabel = formatDateLabel(timestamp).ifBlank { parseDateLabel(item.optString("periodEnd")) },
+                amount = amount,
+                currency = parseCurrency(item.optString("currency"), Currency.USD),
+                kind = BillKind.INVOICE,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+    }
+
+    private fun fetchCreditInvoices(sessionId: String, headers: Map<String, String>): List<BillEntry> {
+        val items = getObjects(
+            "/api/billing/credit-invoices",
+            headers,
+            "creditInvoices",
+            "credit_invoices",
+            "invoices",
+            "items",
+        )
+        return items.mapIndexedNotNull { index, item ->
+            val id = item.optString("id")
+            val amountMinor = item.firstDecimal("amountMinor", "amount_minor")
+                ?: return@mapIndexedNotNull null
+            val amount = minorUnitsToAmount(amountMinor)
+            if (amount <= BigDecimal.ZERO) return@mapIndexedNotNull null
+            val status = item.optString("status").lowercase()
+            val timestamp = item.epochMillis("paidAt", "createdAt")
+                ?: item.optJSONObject("refund")?.epochMillis("refundedAt")
+            val number = item.optString("number").takeIf { it.isNotBlank() && it != "null" }
+            val card = item.optJSONObject("card")?.let { card ->
+                val brand = card.optString("brand").ifBlank { "银行卡" }
+                val last4 = card.optString("last4")
+                if (last4.isNotBlank()) "$brand ••$last4" else brand
+            }
+            val detail = listOfNotNull(
+                when (status) {
+                    "paid" -> "已支付"
+                    "refunded" -> "已退款"
+                    else -> status.takeIf { it.isNotBlank() }
+                },
+                number?.let { "No.$it" },
+                card,
+            ).joinToString(" · ").ifBlank { "账单记录" }
+            BillEntry(
+                id = "oc-$sessionId-credit-${id.ifBlank { "$index-${timestamp ?: 0L}" }}",
+                platform = Platform.OPENCODE,
+                title = creditInvoiceTitle(item.optString("attemptType"), item.optString("document")),
+                detail = detail,
+                dateLabel = formatDateLabel(timestamp).ifBlank { "—" },
+                amount = amount,
+                currency = parseCurrency(item.optString("currency"), Currency.USD),
+                kind = BillKind.INVOICE,
+                sortTimestamp = timestamp ?: 0L,
+            )
+        }
+    }
+
+    private fun ledgerDisplay(entryType: String): Pair<String, BillKind> = when (entryType) {
+        "credit_purchase" -> "额度充值" to BillKind.TOP_UP
+        "usage_debit" -> "用量扣费" to BillKind.USAGE
+        "invoice_payment" -> "发票支付" to BillKind.ADJUSTMENT
+        "invoice_discount" -> "发票折扣" to BillKind.ADJUSTMENT
+        "inference_prepayment_applied" -> "预付额度抵扣" to BillKind.ADJUSTMENT
+        "promotion_grant" -> "活动赠金" to BillKind.ADJUSTMENT
+        "migration_opening_balance" -> "期初余额" to BillKind.ADJUSTMENT
+        "refund" -> "额度退款" to BillKind.REFUND
+        "prepaid_overshoot_credit" -> "用量调整" to BillKind.ADJUSTMENT
+        "go_payment" -> "Go 订阅支付" to BillKind.SUBSCRIPTION
+        "go_payment_refund" -> "Go 订阅退款" to BillKind.REFUND
+        "box_payment" -> "Box 订阅支付" to BillKind.SUBSCRIPTION
+        "box_payment_refund" -> "Box 订阅退款" to BillKind.REFUND
+        "batch_hold" -> "批量预留" to BillKind.ADJUSTMENT
+        "video_hold" -> "视频预留" to BillKind.ADJUSTMENT
+        else -> entryType.replace('_', ' ').ifBlank { "额度变动" } to BillKind.ADJUSTMENT
+    }
+
+    private fun invoiceTitle(purpose: String): String = when (purpose.lowercase()) {
+        "go" -> "Go 订阅发票"
+        "go-plus", "go_plus" -> "Go Plus 订阅发票"
+        "go-teams", "go_teams" -> "Go Teams 订阅发票"
+        "go-teams-member", "go_teams_member" -> "Go Teams 成员发票"
+        "usage" -> "用量账单发票"
+        else -> "账单发票"
+    }
+
+    private fun creditInvoiceTitle(attemptType: String, document: String): String {
+        val receipt = document.equals("receipt", ignoreCase = true)
+        val label = when {
+            attemptType.startsWith("credit_purchase") || attemptType.startsWith("auto_recharge") -> "充值"
+            attemptType.startsWith("go_") -> "订阅"
+            attemptType.startsWith("box_") -> "Box 订阅"
+            else -> "账单"
+        }
+        return if (receipt) "${label}收据" else "${label}发票"
+    }
+
+    private fun invoiceStatusLabel(status: String): String? = when (status.lowercase()) {
+        "paid" -> "已支付"
+        "open" -> "待支付"
+        "void" -> "已作废"
+        "building" -> "生成中"
+        "draft" -> null
+        else -> status.takeIf { it.isNotBlank() }
+    }
+
+    private fun invoicePeriodLabel(start: String?, end: String?): String? {
+        val startLabel = parseDateLabel(start)
+        val endLabel = parseDateLabel(end)
+        return when {
+            startLabel.isNotBlank() && endLabel.isNotBlank() -> "$startLabel–$endLabel"
+            endLabel.isNotBlank() -> endLabel
+            startLabel.isNotBlank() -> startLabel
+            else -> null
+        }
     }
 
     private fun fetchSession(cookie: String, saved: JSONObject?): JSONObject {
@@ -300,16 +471,22 @@ class OpenCodeFetcher(context: Context) {
         return fresh
     }
 
-    private fun getJson(path: String, headers: Map<String, String>): JSONObject {
+    private fun getBody(path: String, headers: Map<String, String>): String {
         val response = NativeHttp.get("https://opencode.ai/console$path", headers)
         if (response.code == 401 || response.code == 403 || response.code in 300..399) {
             throw SessionExpiredException("OpenCode 登录已失效或没有权限（${response.code}）")
         }
         if (response.code !in 200..299) throw IllegalStateException("OpenCode 请求失败：$path（${response.code}）")
-        return runCatching { JSONObject(response.body) }.getOrElse {
+        return response.body
+    }
+
+    private fun getJson(path: String, headers: Map<String, String>): JSONObject =
+        runCatching { JSONObject(getBody(path, headers)) }.getOrElse {
             throw IllegalStateException("OpenCode 返回了非 JSON 数据：$path")
         }
-    }
+
+    private fun getObjects(path: String, headers: Map<String, String>, vararg keys: String): List<JSONObject> =
+        parseObjectsFromJsonBody(getBody(path, headers), *keys)
 
     private fun baseHeaders(cookie: String, orgId: String): Map<String, String> = mapOf(
         "Cookie" to cookie,

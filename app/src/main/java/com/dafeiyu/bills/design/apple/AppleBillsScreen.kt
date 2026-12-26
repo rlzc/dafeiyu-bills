@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoGraph
@@ -90,11 +91,9 @@ internal fun AppleBillsScreen(
                     padding = PaddingValues(18.dp),
                     shape = RoundedCornerShape(24.dp),
                 ) {
-                    BasicText(text = "账单明细尚未接入", style = AppleType.headline.copy(color = palette.label))
-                    Spacer(Modifier.height(5.dp))
                     BasicText(
-                        text = "充值、订阅、退款与发票记录仍在接入中。",
-                        style = AppleType.footnote.copy(color = palette.secondaryLabel),
+                        text = if (data.bills.isEmpty()) "暂无账单记录" else "当前筛选下暂无记录",
+                        style = AppleType.headline.copy(color = palette.label),
                     )
                 }
             }
@@ -158,14 +157,16 @@ private fun AppleMiniBalanceCard(
 private fun AppleBillRow(bill: BillEntry) {
     val palette = AppleTheme.palette
     val accent = platformAccent(bill.platform, palette)
-    val positive = bill.amount.signum() >= 0
-    val amountColor = if (positive) palette.green else palette.label
+    val inflow = bill.amount.signum() > 0 && bill.kind != BillKind.ORDER && bill.kind != BillKind.INVOICE
+    val amountColor = if (inflow) palette.green else palette.label
     val icon: ImageVector = when (bill.kind) {
         BillKind.TOP_UP -> Icons.Rounded.Add
         BillKind.SUBSCRIPTION -> Icons.Rounded.AutoGraph
         BillKind.USAGE -> Icons.Rounded.Payments
         BillKind.REFUND -> Icons.Rounded.Backup
         BillKind.ADJUSTMENT -> Icons.Rounded.AccountBalanceWallet
+        BillKind.ORDER -> Icons.Rounded.CreditCard
+        BillKind.INVOICE -> Icons.AutoMirrored.Rounded.ReceiptLong
     }
     AppleCard(
         modifier = Modifier.fillMaxWidth(),
@@ -206,7 +207,7 @@ private fun AppleBillRow(bill: BillEntry) {
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 BasicText(
-                    text = (if (positive) "+" else "") + formatMoney(bill.amount, bill.currency),
+                    text = (if (inflow) "+" else "") + formatMoney(bill.amount, bill.currency),
                     style = AppleType.subheadline.copy(color = amountColor, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                 )

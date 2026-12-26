@@ -3,6 +3,7 @@ package com.dafeiyu.bills.integration
 import android.content.Context
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.AccountOverview
+import com.dafeiyu.bills.model.BillEntry
 import com.dafeiyu.bills.model.Currency
 import com.dafeiyu.bills.model.DailyUsagePoint
 import com.dafeiyu.bills.model.DashboardData
@@ -96,7 +97,7 @@ class RealDataRepository(
             val data = DashboardData(
                 platformSummaries = summaries,
                 usageDays = buildUsageDays(openCode),
-                bills = emptyList(),
+                bills = mergeBills(openCode, deepSeek),
                 announcements = announcements,
                 lastUpdatedLabel = "${currentTimeLabel()} 更新",
                 isDemo = false,
@@ -111,6 +112,14 @@ class RealDataRepository(
             )
         }
     }
+
+    private fun mergeBills(
+        openCode: List<FetchedAccountData>,
+        deepSeek: List<FetchedAccountData>,
+    ): List<BillEntry> = (openCode + deepSeek)
+        .flatMap { it.bills }
+        .distinctBy { it.id }
+        .sortedWith(compareByDescending<BillEntry> { it.sortTimestamp }.thenByDescending { it.id })
 
     private fun buildSummary(
         platform: Platform,
