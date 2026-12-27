@@ -135,7 +135,7 @@ internal fun AppleUsageScreen(
                         ) {
                             AppleUsageSummaryCard(
                                 usage = usage,
-                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                             AppleTokenBreakdownCard(
                                 usage = usage,

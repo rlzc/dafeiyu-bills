@@ -163,7 +163,7 @@ internal fun MiuixUsageScreen(
                         ) {
                             MiuixUsageSummaryCard(
                                 usage = usage,
-                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                             MiuixTokenBreakdownCard(
                                 usage = usage,
