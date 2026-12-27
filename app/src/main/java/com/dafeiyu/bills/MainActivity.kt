@@ -16,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.dafeiyu.bills.data.AppPreferences
+import com.dafeiyu.bills.ui.AppIconSelection
 import com.dafeiyu.bills.ui.DaFeiYuApp
+import com.dafeiyu.bills.ui.LauncherIconAlias
 
 class MainActivity : FragmentActivity() {
     private val appPreferences by lazy { AppPreferences(applicationContext) }
@@ -77,8 +79,14 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         // 真正离开 App 后重新上锁；系统配置变化不重复上锁。
-        if (appLockEnabled && !isChangingConfigurations) {
-            appUnlocked = false
+        if (!isChangingConfigurations) {
+            // ColorOS 在切换 launcher alias 时可能结束当前任务，因此只在应用进入后台后落盘桌面图标。
+            val pending = appPreferences.loadPendingLauncherIconPack()
+            if (pending != null) {
+                LauncherIconAlias.apply(applicationContext, AppIconSelection(pack = pending, useCustom = false))
+                appPreferences.savePendingLauncherIconPack(null)
+            }
+            if (appLockEnabled) appUnlocked = false
         }
     }
 

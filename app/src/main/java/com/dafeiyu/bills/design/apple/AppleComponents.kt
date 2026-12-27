@@ -1,5 +1,6 @@
 package com.dafeiyu.bills.design.apple
 
+import com.dafeiyu.bills.ui.DafeiyuBrandIcon
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -771,18 +772,7 @@ fun AppleEmptyState(
         modifier = modifier.fillMaxWidth().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(palette.blue.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = "鱼",
-                style = AppleType.title3.copy(color = palette.blue),
-            )
-        }
+        DafeiyuBrandIcon(size = 52.dp)
         Spacer(Modifier.height(12.dp))
         BasicText(text = title, style = AppleType.headline.copy(color = palette.label))
         Spacer(Modifier.height(5.dp))

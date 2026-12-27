@@ -8,12 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -58,6 +60,9 @@ fun DaFeiYuApp(
     val notificationSettingsStore = remember { NotificationSettingsStore(context) }
     var notificationSettings by remember { mutableStateOf(notificationSettingsStore.load()) }
     var quotaShowsRemaining by remember { mutableStateOf(preferences.loadQuotaProgressShowsRemaining()) }
+    var iconSelection by remember { mutableStateOf(preferences.loadAppIconSelection()) }
+    var showGuide by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.OVERVIEW) }
     val onQuotaShowsRemainingChange: (Boolean) -> Unit = { showsRemaining ->
         quotaShowsRemaining = showsRemaining
         preferences.saveQuotaProgressShowsRemaining(showsRemaining)
@@ -91,6 +96,16 @@ fun DaFeiYuApp(
     fun update(next: AppearanceSettings) {
         appearance = next
         preferences.saveAppearance(next)
+    }
+
+    val updateIconSelection: (AppIconSelection) -> Unit = { next ->
+        iconSelection = next
+        preferences.saveAppIconSelection(next)
+        val pendingDesktopPack = next.pack.takeIf { it != LauncherIconAlias.activePack(context) }
+        preferences.savePendingLauncherIconPack(pendingDesktopPack)
+        if (pendingDesktopPack != null) {
+            Toast.makeText(context, "应用内图标已切换；桌面图标将在离开应用后更新", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val refreshNow: () -> Unit = {
@@ -223,6 +238,11 @@ fun DaFeiYuApp(
         if (result.resultCode == Activity.RESULT_OK) {
             appearance = preferences.loadAppearance()
             quotaShowsRemaining = preferences.loadQuotaProgressShowsRemaining()
+            val restoredIcon = preferences.loadAppIconSelection()
+            iconSelection = restoredIcon
+            preferences.savePendingLauncherIconPack(
+                restoredIcon.pack.takeIf { it != LauncherIconAlias.activePack(context) },
+            )
             notificationSettings = notificationSettingsStore.load()
             BackgroundRefreshScheduler.sync(context, notificationSettings)
             val latestSessions = sessionStore.loadSessions()
@@ -259,63 +279,88 @@ fun DaFeiYuApp(
     }
 
     val current = appearance
-    if (current == null) {
-        OnboardingScreen(
-            onDone = { pack ->
-                update(AppearanceSettings(themePack = pack, mode = AppearanceMode.SYSTEM))
-            },
-        )
-    } else if (appLockEnabled && !appLockUnlocked) {
-        when (current.themePack) {
-            ThemePack.APPLE -> AppleTheme(darkTheme = darkTheme) {
-                AppleAppLockScreen(onUnlock = onUnlockRequest)
-            }
-            ThemePack.MIUIX -> MiuixTheme(
-                colors = if (darkTheme) darkColorScheme() else lightColorScheme(),
-            ) {
-                MiuixAppLockScreen(onUnlock = onUnlockRequest)
-            }
-        }
-    } else {
-        when (current.themePack) {
-            ThemePack.APPLE -> AppleAppRoot(
-                darkTheme = darkTheme,
-                appearanceMode = current.mode,
-                data = dashboard,
-                onThemePackChange = { pack -> update(current.copy(themePack = pack)) },
-                onAppearanceModeChange = { nextMode -> update(current.copy(mode = nextMode)) },
-                onAddAccount = { showAddDialog = true },
-                onManageAccounts = openAccountManager,
-                onBackupRestore = openBackupRestore,
-                onOpenConsoleTools = openConsoleTools,
-                notificationSettings = notificationSettings,
-                onOpenNotificationSettings = openNotificationSettings,
-                onOpenUpdate = openGitHubUpdate,
-                onRefresh = refreshNow,
-                appLockEnabled = appLockEnabled,
-                onToggleAppLock = onToggleAppLock,
-                quotaShowsRemaining = quotaShowsRemaining,
-                onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+    CompositionLocalProvider(LocalAppIconSelection provides iconSelection) {
+        when {
+            current == null -> OnboardingScreen(
+                initialTheme = null,
+                initialIcon = iconSelection,
+                replay = false,
+                darkThemeOverride = darkTheme,
+                onDone = { pack, icon ->
+                    update(AppearanceSettings(themePack = pack, mode = AppearanceMode.SYSTEM))
+                    updateIconSelection(icon)
+                },
             )
-            ThemePack.MIUIX -> MiuixAppRoot(
-                darkTheme = darkTheme,
-                appearanceMode = current.mode,
-                data = dashboard,
-                onThemePackChange = { pack -> update(current.copy(themePack = pack)) },
-                onAppearanceModeChange = { nextMode -> update(current.copy(mode = nextMode)) },
-                onAddAccount = { showAddDialog = true },
-                onManageAccounts = openAccountManager,
-                onBackupRestore = openBackupRestore,
-                onOpenConsoleTools = openConsoleTools,
-                notificationSettings = notificationSettings,
-                onOpenNotificationSettings = openNotificationSettings,
-                onOpenUpdate = openGitHubUpdate,
-                onRefresh = refreshNow,
-                appLockEnabled = appLockEnabled,
-                onToggleAppLock = onToggleAppLock,
-                quotaShowsRemaining = quotaShowsRemaining,
-                onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+            showGuide -> OnboardingScreen(
+                initialTheme = current.themePack,
+                initialIcon = iconSelection,
+                replay = true,
+                darkThemeOverride = darkTheme,
+                onDone = { pack, icon ->
+                    update(current.copy(themePack = pack))
+                    updateIconSelection(icon)
+                    showGuide = false
+                },
+                onClose = { showGuide = false },
             )
+            appLockEnabled && !appLockUnlocked -> when (current.themePack) {
+                ThemePack.APPLE -> AppleTheme(darkTheme = darkTheme) {
+                    AppleAppLockScreen(onUnlock = onUnlockRequest)
+                }
+                ThemePack.MIUIX -> MiuixTheme(
+                    colors = if (darkTheme) darkColorScheme() else lightColorScheme(),
+                ) {
+                    MiuixAppLockScreen(onUnlock = onUnlockRequest)
+                }
+            }
+            else -> when (current.themePack) {
+                ThemePack.APPLE -> AppleAppRoot(
+                    darkTheme = darkTheme,
+                    appearanceMode = current.mode,
+                    data = dashboard,
+                    initialTab = selectedTab,
+                    onTabChanged = { selectedTab = it },
+                    onThemePackChange = { pack -> update(current.copy(themePack = pack)) },
+                    onAppearanceModeChange = { nextMode -> update(current.copy(mode = nextMode)) },
+                    onAddAccount = { showAddDialog = true },
+                    onManageAccounts = openAccountManager,
+                    onBackupRestore = openBackupRestore,
+                    onOpenConsoleTools = openConsoleTools,
+                    notificationSettings = notificationSettings,
+                    onOpenNotificationSettings = openNotificationSettings,
+                    onOpenUpdate = openGitHubUpdate,
+                    onRefresh = refreshNow,
+                    appLockEnabled = appLockEnabled,
+                    onToggleAppLock = onToggleAppLock,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                    onOpenGuide = { showGuide = true },
+                    onAppIconChange = updateIconSelection,
+                )
+                ThemePack.MIUIX -> MiuixAppRoot(
+                    darkTheme = darkTheme,
+                    appearanceMode = current.mode,
+                    data = dashboard,
+                    initialTab = selectedTab,
+                    onTabChanged = { selectedTab = it },
+                    onThemePackChange = { pack -> update(current.copy(themePack = pack)) },
+                    onAppearanceModeChange = { nextMode -> update(current.copy(mode = nextMode)) },
+                    onAddAccount = { showAddDialog = true },
+                    onManageAccounts = openAccountManager,
+                    onBackupRestore = openBackupRestore,
+                    onOpenConsoleTools = openConsoleTools,
+                    notificationSettings = notificationSettings,
+                    onOpenNotificationSettings = openNotificationSettings,
+                    onOpenUpdate = openGitHubUpdate,
+                    onRefresh = refreshNow,
+                    appLockEnabled = appLockEnabled,
+                    onToggleAppLock = onToggleAppLock,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                    onOpenGuide = { showGuide = true },
+                    onAppIconChange = updateIconSelection,
+                )
+            }
         }
     }
 

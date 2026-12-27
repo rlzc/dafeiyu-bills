@@ -1,13 +1,17 @@
 package com.dafeiyu.bills.background
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.dafeiyu.bills.MainActivity
 import com.dafeiyu.bills.R
@@ -81,6 +85,7 @@ object FluidCloudNotifications {
      * [timeoutMs] 后自动取消（默认 1 分钟），不保留常驻状态。
      * 返回 true 表示已成功提交给系统；系统不支持/未授权时返回 false，由调用方回退为普通通知。
      */
+    @SuppressLint("MissingPermission")
     fun postAlert(
         context: Context,
         tag: String,
@@ -91,6 +96,9 @@ object FluidCloudNotifications {
     ): Boolean {
         val appContext = context.applicationContext
         if (!canPost(appContext)) return false
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
         ensureChannel(appContext)
         val manager = NotificationManagerCompat.from(appContext)
         val id = idFor(tag)

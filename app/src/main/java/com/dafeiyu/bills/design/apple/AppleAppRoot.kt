@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
@@ -59,6 +61,7 @@ import com.dafeiyu.bills.design.ThemePack
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
+import com.dafeiyu.bills.ui.AppIconSelection
 import com.dafeiyu.bills.ui.MainTab
 import com.dafeiyu.bills.ui.ProviderLogo
 import com.kyant.capsule.ContinuousRoundedRectangle
@@ -74,6 +77,7 @@ fun AppleAppRoot(
     appearanceMode: AppearanceMode,
     data: DashboardData,
     initialTab: MainTab = MainTab.OVERVIEW,
+    onTabChanged: (MainTab) -> Unit = {},
     onThemePackChange: (ThemePack) -> Unit,
     onAppearanceModeChange: (AppearanceMode) -> Unit,
     onAddAccount: () -> Unit,
@@ -88,13 +92,19 @@ fun AppleAppRoot(
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
     onQuotaShowsRemainingChange: (Boolean) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onAppIconChange: (AppIconSelection) -> Unit = {},
 ) {
     AppleTheme(darkTheme = darkTheme) {
         var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
         val palette = AppleTheme.palette
+        fun selectTab(tab: MainTab) {
+            selectedTab = tab
+            onTabChanged(tab)
+        }
         fun shiftTab(delta: Int) {
             val next = selectedTab.ordinal + delta
-            if (next in MainTab.entries.indices) selectedTab = MainTab.entries[next]
+            if (next in MainTab.entries.indices) selectTab(MainTab.entries[next])
         }
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().background(palette.background),
@@ -151,7 +161,7 @@ fun AppleAppRoot(
                             appearanceMode = appearanceMode,
                             onThemePackChange = onThemePackChange,
                             onAppearanceModeChange = onAppearanceModeChange,
-                            onOpenTab = { selectedTab = it },
+                            onOpenTab = ::selectTab,
                             onSwipeNext = { shiftTab(1) },
                             onSwipePrev = { shiftTab(-1) },
                             onAddAccount = onAddAccount,
@@ -165,28 +175,23 @@ fun AppleAppRoot(
                             onToggleAppLock = onToggleAppLock,
                             quotaShowsRemaining = quotaShowsRemaining,
                             onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                            onOpenGuide = onOpenGuide,
+                            onAppIconChange = onAppIconChange,
                         )
                     }
                 },
                 overlayContent = {
-                    if (expanded) {
-                        AppleGlassNavigationRail(
-                            selected = selectedTab,
-                            onSelected = { selectedTab = it },
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 16.dp),
-                        )
-                    } else {
-                        AppleGlassTabBar(
-                            selected = selectedTab,
-                            onSelected = { selectedTab = it },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = navBottom + 10.dp),
-                        )
-                    }
+                    // 手机与平板统一底部导航；宽屏限制胶囊宽度并居中，避免横向拉长。
+                    AppleGlassTabBar(
+                        selected = selectedTab,
+                        onSelected = ::selectTab,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = navBottom + 10.dp)
+                            .widthIn(max = 640.dp)
+                            .fillMaxWidth(),
+                    )
                     GlassSurface(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -244,14 +249,14 @@ private fun AppleTabContent(
     onToggleAppLock: () -> Unit,
     quotaShowsRemaining: Boolean,
     onQuotaShowsRemainingChange: (Boolean) -> Unit,
+    onOpenGuide: () -> Unit,
+    onAppIconChange: (AppIconSelection) -> Unit,
 ) {
-    val startPadding = if (expanded) 118.dp else 0.dp
-    val bottomPadding = if (expanded) navBottom + 28.dp else navBottom + 104.dp
+    val bottomPadding = navBottom + 104.dp
     val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = startPadding)
             .pointerInput(Unit) {
                 var totalDrag = 0f
                 detectHorizontalDragGestures(
@@ -272,9 +277,11 @@ private fun AppleTabContent(
                     onDragCancel = { totalDrag = 0f },
                 )
             },
+        contentAlignment = Alignment.TopCenter,
     ) {
         AnimatedContent(
             targetState = selectedTab,
+            modifier = Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth(),
             transitionSpec = {
                 val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                 (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith
@@ -328,6 +335,8 @@ private fun AppleTabContent(
                     onToggleAppLock = onToggleAppLock,
                     quotaShowsRemaining = quotaShowsRemaining,
                     onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                    onOpenGuide = onOpenGuide,
+                    onAppIconChange = onAppIconChange,
                 )
             }
         }

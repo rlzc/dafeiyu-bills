@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,7 @@ import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
 import com.dafeiyu.bills.design.ThemePack
 import com.dafeiyu.bills.model.DashboardData
+import com.dafeiyu.bills.ui.AppIconSelection
 import com.dafeiyu.bills.ui.MainTab
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -67,6 +70,7 @@ fun MiuixAppRoot(
     appearanceMode: AppearanceMode,
     data: DashboardData,
     initialTab: MainTab = MainTab.OVERVIEW,
+    onTabChanged: (MainTab) -> Unit = {},
     onThemePackChange: (ThemePack) -> Unit,
     onAppearanceModeChange: (AppearanceMode) -> Unit,
     onAddAccount: () -> Unit,
@@ -81,67 +85,42 @@ fun MiuixAppRoot(
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
     onQuotaShowsRemainingChange: (Boolean) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onAppIconChange: (AppIconSelection) -> Unit = {},
 ) {
     MiuixTheme(colors = if (darkTheme) darkColorScheme() else lightColorScheme()) {
         var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
         val scrollBehavior = MiuixScrollBehavior()
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
             val expanded = maxWidth >= 760.dp
-            if (expanded) {
-                Row(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                    MiuixNavigationRail(
-                        selectedTab = selectedTab,
-                        onSelected = { selectedTab = it },
-                    )
-                    MiuixAppScaffold(
-                        modifier = Modifier.weight(1f),
-                        selectedTab = selectedTab,
-                        onSelected = { selectedTab = it },
-                        scrollBehavior = scrollBehavior,
-                        showNavigationBar = false,
-                        data = data,
-                        appearanceMode = appearanceMode,
-                        onThemePackChange = onThemePackChange,
-                        onAppearanceModeChange = onAppearanceModeChange,
-                        onAddAccount = onAddAccount,
-                        onManageAccounts = onManageAccounts,
-                        onBackupRestore = onBackupRestore,
-                        onOpenConsoleTools = onOpenConsoleTools,
-                        notificationSettings = notificationSettings,
-                        onOpenNotificationSettings = onOpenNotificationSettings,
-                        onOpenUpdate = onOpenUpdate,
-                        onRefresh = onRefresh,
-                        appLockEnabled = appLockEnabled,
-                        onToggleAppLock = onToggleAppLock,
-                        quotaShowsRemaining = quotaShowsRemaining,
-                        onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
-                    )
-                }
-            } else {
-                MiuixAppScaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    selectedTab = selectedTab,
-                    onSelected = { selectedTab = it },
-                    scrollBehavior = scrollBehavior,
-                    showNavigationBar = true,
-                    data = data,
-                    appearanceMode = appearanceMode,
-                    onThemePackChange = onThemePackChange,
-                    onAppearanceModeChange = onAppearanceModeChange,
-                    onAddAccount = onAddAccount,
-                    onManageAccounts = onManageAccounts,
-                    onBackupRestore = onBackupRestore,
-                    onOpenConsoleTools = onOpenConsoleTools,
-                    notificationSettings = notificationSettings,
-                    onOpenNotificationSettings = onOpenNotificationSettings,
-                    onOpenUpdate = onOpenUpdate,
-                    onRefresh = onRefresh,
-                    appLockEnabled = appLockEnabled,
-                    onToggleAppLock = onToggleAppLock,
-                    quotaShowsRemaining = quotaShowsRemaining,
-                    onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
-                )
-            }
+            MiuixAppScaffold(
+                modifier = Modifier.fillMaxSize(),
+                selectedTab = selectedTab,
+                onSelected = { tab ->
+                    selectedTab = tab
+                    onTabChanged(tab)
+                },
+                scrollBehavior = scrollBehavior,
+                showNavigationBar = true,
+                data = data,
+                appearanceMode = appearanceMode,
+                onThemePackChange = onThemePackChange,
+                onAppearanceModeChange = onAppearanceModeChange,
+                onAddAccount = onAddAccount,
+                onManageAccounts = onManageAccounts,
+                onBackupRestore = onBackupRestore,
+                onOpenConsoleTools = onOpenConsoleTools,
+                notificationSettings = notificationSettings,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+                onOpenUpdate = onOpenUpdate,
+                onRefresh = onRefresh,
+                appLockEnabled = appLockEnabled,
+                onToggleAppLock = onToggleAppLock,
+                quotaShowsRemaining = quotaShowsRemaining,
+                onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                onOpenGuide = onOpenGuide,
+                onAppIconChange = onAppIconChange,
+            )
         }
     }
 }
@@ -169,6 +148,8 @@ private fun MiuixAppScaffold(
     onToggleAppLock: () -> Unit,
     quotaShowsRemaining: Boolean,
     onQuotaShowsRemainingChange: (Boolean) -> Unit,
+    onOpenGuide: () -> Unit = {},
+    onAppIconChange: (AppIconSelection) -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val title = tabTitle(selectedTab)
@@ -262,9 +243,11 @@ private fun MiuixAppScaffold(
                         onDragCancel = { totalDrag = 0f },
                     )
                 },
+            contentAlignment = Alignment.TopCenter,
         ) {
             AnimatedContent(
                 targetState = selectedTab,
+                modifier = Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth(),
                 transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith
@@ -307,44 +290,11 @@ private fun MiuixAppScaffold(
                         onToggleAppLock = onToggleAppLock,
                         quotaShowsRemaining = quotaShowsRemaining,
                         onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                        onOpenGuide = onOpenGuide,
+                        onAppIconChange = onAppIconChange,
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun MiuixNavigationRail(
-    selectedTab: MainTab,
-    onSelected: (MainTab) -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    NavigationRail(
-        expanded = true,
-        header = {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                BasicText(
-                    text = "大肥鱼账单",
-                    style = androidx.compose.ui.text.TextStyle(
-                        color = colors.onSurface,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            }
-        },
-    ) {
-        Spacer(Modifier.height(6.dp))
-        MainTab.entries.forEach { tab ->
-            NavigationRailItem(
-                selected = tab == selectedTab,
-                onClick = { onSelected(tab) },
-                icon = tab.icon,
-                label = tab.label,
-            )
         }
     }
 }
@@ -356,4 +306,3 @@ private fun tabTitle(tab: MainTab): String = when (tab) {
     MainTab.NEWS -> "公告"
     MainTab.ME -> "我的"
 }
-

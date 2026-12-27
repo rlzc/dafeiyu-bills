@@ -12,6 +12,9 @@ import com.dafeiyu.bills.design.ThemePack
 import com.dafeiyu.bills.model.Platform
 import com.dafeiyu.bills.session.SessionStore
 import com.dafeiyu.bills.session.StoredSession
+import com.dafeiyu.bills.ui.AppIconPack
+import com.dafeiyu.bills.ui.AppIconSelection
+import com.dafeiyu.bills.ui.CustomIconStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -268,6 +271,22 @@ object BackupManager {
                     )
                     appearanceApplied = true
                 }
+                val customIconEncoded = appearanceJson.optString("customIconPngBase64")
+                if (customIconEncoded.isNotBlank()) {
+                    CustomIconStore.restoreFromBackup(appContext, customIconEncoded)
+                }
+                if (appearanceJson.has("appIconPack") || appearanceJson.has("useCustomIcon")) {
+                    val previousIcon = preferences.loadAppIconSelection()
+                    val pack = AppIconPack.fromKey(appearanceJson.optString("appIconPack")) ?: previousIcon.pack
+                    val wantsCustom = appearanceJson.optBoolean("useCustomIcon", false)
+                    preferences.saveAppIconSelection(
+                        AppIconSelection(
+                            pack = pack,
+                            useCustom = wantsCustom && CustomIconStore.file(appContext).isFile,
+                        ),
+                    )
+                    appearanceApplied = true
+                }
             }
         }
 
@@ -336,6 +355,10 @@ object BackupManager {
                 put("appearanceMode", appearance.mode.storageKey)
             }
             put("quotaShowsRemaining", preferences.loadQuotaProgressShowsRemaining())
+            val icon = preferences.loadAppIconSelection()
+            put("appIconPack", icon.pack.storageKey)
+            put("useCustomIcon", icon.useCustom)
+            CustomIconStore.encodeForBackup(context)?.let { put("customIconPngBase64", it) }
         }
     }
 

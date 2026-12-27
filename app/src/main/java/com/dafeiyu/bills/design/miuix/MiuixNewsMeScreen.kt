@@ -1,5 +1,9 @@
 package com.dafeiyu.bills.design.miuix
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,9 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -56,7 +62,12 @@ import com.dafeiyu.bills.model.AnnouncementEntry
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
 import com.dafeiyu.bills.model.formatMoney
+import com.dafeiyu.bills.ui.AppIconPack
+import com.dafeiyu.bills.ui.AppIconSelection
 import com.dafeiyu.bills.ui.ArticleReaderActivity
+import com.dafeiyu.bills.ui.CustomIconStore
+import com.dafeiyu.bills.ui.DafeiyuBrandIcon
+import com.dafeiyu.bills.ui.LocalAppIconSelection
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -238,6 +249,8 @@ internal fun MiuixMeScreen(
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
     onQuotaShowsRemainingChange: (Boolean) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onAppIconChange: (AppIconSelection) -> Unit = {},
 ) {
     val colors = MiuixTheme.colorScheme
     val openCodeCount = data.summary(Platform.OPENCODE).accountCount
@@ -254,6 +267,8 @@ internal fun MiuixMeScreen(
                 cornerRadius = 24.dp,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    DafeiyuBrandIcon(size = 54.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         MiuixText(text = "大肥鱼账单", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(3.dp))
@@ -311,6 +326,8 @@ internal fun MiuixMeScreen(
                 )
             }
         }
+        item { SmallTitle(text = "应用图标") }
+        item { MiuixIconLibraryCard(onAppIconChange = onAppIconChange) }
         item { SmallTitle(text = "额度显示") }
         item {
             MiuixCard(
@@ -428,8 +445,140 @@ internal fun MiuixMeScreen(
                     onClick = onOpenUpdate,
                     trailing = { MiuixSettingsStatus(text = "检查更新", color = Color(0xFF7C5CFC)) },
                 )
+                MiuixDivider()
+                MiuixSettingRow(
+                    icon = Icons.Rounded.Explore,
+                    title = "使用引导",
+                    subtitle = "重新查看页面、外观与图标说明",
+                    accent = colors.primary,
+                    onClick = onOpenGuide,
+                    trailing = { MiuixSettingsStatus(text = "查看", color = colors.primary) },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun MiuixIconLibraryCard(
+    onAppIconChange: (AppIconSelection) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val context = LocalContext.current
+    val selection = LocalAppIconSelection.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            if (CustomIconStore.importFromUri(context, uri)) {
+                onAppIconChange(selection.copy(useCustom = true))
+            } else {
+                Toast.makeText(context, "无法读取这张图片，请换一张试试", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        cornerRadius = 22.dp,
+    ) {
+        MiuixText(
+            text = "大肥鱼图标库",
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(3.dp))
+        MiuixText(
+            text = "内置表情包图标会立即切换应用内图标，并在离开应用后更新桌面入口；自定义图片用于应用内图标与引导。",
+            color = colors.onSurfaceVariantSummary,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        val tiles: List<Pair<String, AppIconPack?>> =
+            AppIconPack.entries.map { pack -> pack.title to (pack as AppIconPack?) } +
+                listOf("自定义" to null)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tiles.chunked(4).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    row.forEach { (label, pack) ->
+                        val selected = if (pack == null) selection.useCustom else (!selection.useCustom && selection.pack == pack)
+                        MiuixIconTile(
+                            modifier = Modifier.weight(1f),
+                            label = label,
+                            selected = selected,
+                            selectionOverride = if (pack == null) {
+                                if (selection.useCustom) selection else null
+                            } else {
+                                AppIconSelection(pack = pack, useCustom = false)
+                            },
+                            showAddPhoto = pack == null && !selection.useCustom,
+                            onClick = {
+                                if (pack == null) picker.launch("image/*")
+                                else onAppIconChange(AppIconSelection(pack = pack, useCustom = false))
+                            },
+                        )
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixIconTile(
+    label: String,
+    selected: Boolean,
+    selectionOverride: AppIconSelection?,
+    showAddPhoto: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) colors.primary.copy(alpha = 0.13f) else colors.surfaceContainer)
+            .border(if (selected) 1.5.dp else 0.75.dp, if (selected) colors.primary else colors.dividerLine, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (showAddPhoto) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.primary.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                    contentDescription = "选择自定义图标",
+                    colorFilter = ColorFilter.tint(colors.primary),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        } else {
+            DafeiyuBrandIcon(
+                size = 64.dp,
+                selectionOverride = selectionOverride,
+                contentDescription = label,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        MiuixText(
+            text = label,
+            color = if (selected) colors.primary else colors.onSurfaceVariantSummary,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
     }
 }
 

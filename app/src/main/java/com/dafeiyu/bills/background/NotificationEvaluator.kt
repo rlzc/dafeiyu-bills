@@ -1,11 +1,16 @@
 package com.dafeiyu.bills.background
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 import com.dafeiyu.bills.MainActivity
 import com.dafeiyu.bills.R
@@ -323,6 +328,7 @@ internal object NotificationEvaluator {
         return postNotification(context, tag, title, body)
     }
 
+    @SuppressLint("MissingPermission")
     private fun postNotification(
         context: Context,
         tag: String,
@@ -331,6 +337,9 @@ internal object NotificationEvaluator {
     ): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
         val notificationId = (tag.hashCode() and 0x7FFFFFFF).let { if (it == 0) 1000 else it }
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP

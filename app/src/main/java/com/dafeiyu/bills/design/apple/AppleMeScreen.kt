@@ -1,5 +1,11 @@
 package com.dafeiyu.bills.design.apple
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -32,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -44,6 +54,11 @@ import com.dafeiyu.bills.design.ThemePack
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
 import com.dafeiyu.bills.model.formatMoney
+import com.dafeiyu.bills.ui.AppIconPack
+import com.dafeiyu.bills.ui.AppIconSelection
+import com.dafeiyu.bills.ui.CustomIconStore
+import com.dafeiyu.bills.ui.DafeiyuBrandIcon
+import com.dafeiyu.bills.ui.LocalAppIconSelection
 
 @Composable
 internal fun AppleMeScreen(
@@ -64,6 +79,8 @@ internal fun AppleMeScreen(
     onToggleAppLock: () -> Unit = {},
     quotaShowsRemaining: Boolean = true,
     onQuotaShowsRemainingChange: (Boolean) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onAppIconChange: (AppIconSelection) -> Unit = {},
 ) {
     val palette = AppleTheme.palette
     val openCodeCount = data.summary(Platform.OPENCODE).accountCount
@@ -104,6 +121,8 @@ internal fun AppleMeScreen(
                 )
             }
         }
+        item { AppleSectionHeader(title = "应用图标") }
+        item { AppleIconLibraryCard(onAppIconChange = onAppIconChange) }
         item { AppleSectionHeader(title = "额度显示") }
         item {
             AppleCard(
@@ -220,6 +239,15 @@ internal fun AppleMeScreen(
                     onClick = onOpenUpdate,
                     trailing = { AppleSettingsStatus(text = "检查更新", color = palette.blue) },
                 )
+                AppleHairline(Modifier.padding(start = 50.dp))
+                AppleProfileRow(
+                    icon = Icons.Rounded.Explore,
+                    title = "使用引导",
+                    subtitle = "重新查看页面、外观与图标说明",
+                    iconColor = palette.teal,
+                    onClick = onOpenGuide,
+                    trailing = { AppleSettingsStatus(text = "查看", color = palette.teal) },
+                )
             }
         }
     }
@@ -234,6 +262,8 @@ private fun AppleBrandCard(data: DashboardData) {
         shape = RoundedCornerShape(28.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            DafeiyuBrandIcon(size = 54.dp)
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(text = "大肥鱼账单", style = AppleType.title2.copy(color = palette.label))
                 Spacer(Modifier.height(3.dp))
@@ -263,6 +293,126 @@ private fun AppleBrandCard(data: DashboardData) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppleIconLibraryCard(
+    onAppIconChange: (AppIconSelection) -> Unit,
+) {
+    val palette = AppleTheme.palette
+    val context = LocalContext.current
+    val selection = LocalAppIconSelection.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            if (CustomIconStore.importFromUri(context, uri)) {
+                onAppIconChange(selection.copy(useCustom = true))
+            } else {
+                Toast.makeText(context, "无法读取这张图片，请换一张试试", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    AppleCard(
+        modifier = Modifier.fillMaxWidth(),
+        padding = PaddingValues(16.dp),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        BasicText(
+            text = "大肥鱼图标库",
+            style = AppleType.headline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+        )
+        Spacer(Modifier.height(3.dp))
+        BasicText(
+            text = "选择内置表情包图标会立即切换应用内图标，并在离开应用后更新桌面入口；自定义图片用于应用内图标与引导。",
+            style = AppleType.caption.copy(color = palette.secondaryLabel, lineHeight = 17.sp),
+        )
+        Spacer(Modifier.height(12.dp))
+        val tiles: List<Pair<String, AppIconPack?>> =
+            AppIconPack.entries.map { pack -> pack.title to (pack as AppIconPack?) } +
+                listOf("自定义" to null)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tiles.chunked(4).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    row.forEach { (label, pack) ->
+                        val selected = if (pack == null) selection.useCustom else (!selection.useCustom && selection.pack == pack)
+                        AppleIconTile(
+                            modifier = Modifier.weight(1f),
+                            label = label,
+                            selected = selected,
+                            selectionOverride = if (pack == null) {
+                                if (selection.useCustom) selection else null
+                            } else {
+                                AppIconSelection(pack = pack, useCustom = false)
+                            },
+                            showAddPhoto = pack == null && !selection.useCustom,
+                            onClick = {
+                                if (pack == null) picker.launch("image/*")
+                                else onAppIconChange(AppIconSelection(pack = pack, useCustom = false))
+                            },
+                        )
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleIconTile(
+    label: String,
+    selected: Boolean,
+    selectionOverride: AppIconSelection?,
+    showAddPhoto: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = AppleTheme.palette
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) palette.blue.copy(alpha = 0.12f) else palette.card.copy(alpha = 0.58f))
+            .border(if (selected) 1.5.dp else 0.75.dp, if (selected) palette.blue else palette.cardBorder, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (showAddPhoto) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.blue.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                    contentDescription = "选择自定义图标",
+                    colorFilter = ColorFilter.tint(palette.blue),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        } else {
+            DafeiyuBrandIcon(
+                size = 64.dp,
+                selectionOverride = selectionOverride,
+                contentDescription = label,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        BasicText(
+            text = label,
+            style = AppleType.caption.copy(
+                color = if (selected) palette.blue else palette.secondaryLabel,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
