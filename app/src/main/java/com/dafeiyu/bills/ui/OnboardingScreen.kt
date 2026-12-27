@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.bills.design.ThemePack
+import com.dafeiyu.bills.design.WideBreakpoint
 import com.dafeiyu.bills.design.apple.AppleBadge
 import com.dafeiyu.bills.design.apple.AppleCard
 import com.dafeiyu.bills.design.apple.AppleHairline
@@ -104,7 +105,7 @@ fun OnboardingScreen(
         BackHandler(enabled = replay && onClose != null) { onClose?.invoke() }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(palette.background)) {
-            val expanded = maxWidth >= 840.dp
+            val expanded = maxWidth >= WideBreakpoint
             AppleLiquidBackground(modifier = Modifier.fillMaxSize())
             Box(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),

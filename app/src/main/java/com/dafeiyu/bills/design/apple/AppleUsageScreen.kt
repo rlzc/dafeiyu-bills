@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.Currency
 import com.dafeiyu.bills.model.DailyUsagePoint
 import com.dafeiyu.bills.model.DashboardData
@@ -76,12 +78,12 @@ internal fun AppleUsageScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = if (expanded) 28.dp else 18.dp,
-            end = if (expanded) 28.dp else 18.dp,
+            start = if (expanded) WideContentPadding else 18.dp,
+            end = if (expanded) WideContentPadding else 18.dp,
             top = statusTop + 12.dp,
             bottom = bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(WideGridGap),
     ) {
         item { AppleScreenHeading(title = "用量") }
         item {
@@ -122,12 +124,14 @@ internal fun AppleUsageScreen(
             }
         } else if (expanded) {
             val hasBreakdown = usage.models.any { it.totalTokens > 0L }
+            val goModels = if (platform == Platform.OPENCODE) data.goModels else emptyList()
+            val hasTools = usage.tools.isNotEmpty()
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(WideGridGap)) {
                     if (hasBreakdown) {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                         ) {
                             AppleUsageSummaryCard(
                                 usage = usage,
@@ -142,35 +146,55 @@ internal fun AppleUsageScreen(
                         AppleUsageSummaryCard(usage = usage)
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.Top,
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            AppleUsageTrendCard(
-                                usage = usage,
-                                metricIndex = selectedMetric,
-                                onMetricChange = { selectedMetric = it },
-                            )
-                            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                        AppleUsageTrendCard(
+                            usage = usage,
+                            metricIndex = selectedMetric,
+                            onMetricChange = { selectedMetric = it },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            fillHeight = true,
+                        )
+                        AppleModelUsageCard(
+                            usage = usage,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            fillHeight = true,
+                        )
+                    }
+                    when {
+                        goModels.isNotEmpty() && hasTools -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                            ) {
                                 AppleGoModelsEntryCard(
-                                    goModels = data.goModels,
+                                    goModels = goModels,
                                     plan = goPlanFor(data.summary(Platform.OPENCODE)),
                                     onClick = { showGoModels = true },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    expanded = true,
+                                )
+                                AppleToolUsageCard(
+                                    usage = usage,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    expanded = true,
                                 )
                             }
                         }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            AppleModelUsageCard(usage)
-                            if (usage.tools.isNotEmpty()) {
-                                AppleToolUsageCard(usage)
-                            }
+                        goModels.isNotEmpty() -> {
+                            AppleGoModelsEntryCard(
+                                goModels = goModels,
+                                plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                                onClick = { showGoModels = true },
+                                expanded = true,
+                            )
+                        }
+                        hasTools -> {
+                            AppleToolUsageCard(
+                                usage = usage,
+                                expanded = true,
+                            )
                         }
                     }
                 }
@@ -217,6 +241,8 @@ private fun AppleGoModelsEntryCard(
     goModels: List<GoModelInfo>,
     plan: GoPlanSelection,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
 ) {
     val palette = AppleTheme.palette
     val accent = palette.teal
@@ -227,7 +253,7 @@ private fun AppleGoModelsEntryCard(
         )
         .take(3)
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
         onClick = onClick,
@@ -237,35 +263,81 @@ private fun AppleGoModelsEntryCard(
             AppleBadge(text = "${goModels.size} 个模型", color = accent)
         }
         Spacer(Modifier.height(12.dp))
-        preview.forEachIndexed { index, model ->
-            if (index > 0) Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        if (expanded && preview.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+            ) {
+                preview.forEach { model ->
+                    val allowance = model.monthlyUsageUsd[plan.key]
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.secondaryFill.copy(alpha = if (palette.isDark) 0.72f else 0.62f))
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(
+                                text = model.name,
+                                style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            BasicText(
+                                text = if (model.free) "免费" else if (allowance != null) "$${formatUsdAmount(allowance)} / 月" else "—",
+                                style = AppleType.footnote.copy(color = if (model.free) palette.green else accent, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        BasicText(
+                            text = if (model.free || model.type == "embedding") {
+                                "输入 ${formatPricePerMillion(model.inputPrice)} / 百万 Token"
+                            } else {
+                                "输入 ${formatPricePerMillion(model.inputPrice)} · 输出 ${formatPricePerMillion(model.outputPrice)} / 百万 Token"
+                            },
+                            style = AppleType.caption.copy(color = palette.secondaryLabel, fontSize = 11.sp, lineHeight = 15.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        } else {
+            preview.forEachIndexed { index, model ->
+                if (index > 0) Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        text = model.name,
+                        style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    val allowance = model.monthlyUsageUsd[plan.key]
+                    BasicText(
+                        text = if (model.free) "限时免费" else if (allowance != null) "$${formatUsdAmount(allowance)} / 月" else "—",
+                        style = AppleType.footnote.copy(color = if (model.free) palette.green else accent, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
                 BasicText(
-                    text = model.name,
-                    style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+                    text = if (model.free || model.type == "embedding") {
+                        "输入 ${formatPricePerMillion(model.inputPrice)} / 百万 Token"
+                    } else {
+                        "输入 ${formatPricePerMillion(model.inputPrice)} · 输出 ${formatPricePerMillion(model.outputPrice)} / 百万 Token"
+                    },
+                    style = AppleType.caption.copy(color = palette.secondaryLabel, fontSize = 11.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                val allowance = model.monthlyUsageUsd[plan.key]
-                BasicText(
-                    text = if (model.free) "限时免费" else if (allowance != null) "$${formatUsdAmount(allowance)} / 月" else "—",
-                    style = AppleType.footnote.copy(color = if (model.free) palette.green else accent, fontWeight = FontWeight.SemiBold),
-                    maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(2.dp))
-            BasicText(
-                text = if (model.free || model.type == "embedding") {
-                    "输入 ${formatPricePerMillion(model.inputPrice)} / 百万 Token"
-                } else {
-                    "输入 ${formatPricePerMillion(model.inputPrice)} · 输出 ${formatPricePerMillion(model.outputPrice)} / 百万 Token"
-                },
-                style = AppleType.caption.copy(color = palette.secondaryLabel, fontSize = 11.sp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
         Spacer(Modifier.height(12.dp))
         AppleHairline()
@@ -483,6 +555,8 @@ private fun AppleUsageTrendCard(
     usage: PlatformUsage,
     metricIndex: Int,
     onMetricChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
 ) {
     val palette = AppleTheme.palette
     val accent = appleUsageAccent(usage.platform)
@@ -493,7 +567,7 @@ private fun AppleUsageTrendCard(
     val values = days.map { if (metricIsToken) it.tokens.toFloat() else it.cost.toFloat() }
     val maximum = values.maxOrNull()?.coerceAtLeast(1f) ?: 1f
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -580,7 +654,11 @@ private fun AppleUsageTrendCard(
                 }
             }
             days.lastOrNull()?.let { latest ->
-                Spacer(Modifier.height(15.dp))
+                if (fillHeight) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.height(15.dp))
+                }
                 AppleHairline()
                 Spacer(Modifier.height(11.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -651,14 +729,18 @@ private fun AppleTrendBar(
 }
 
 @Composable
-private fun AppleModelUsageCard(usage: PlatformUsage) {
+private fun AppleModelUsageCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
+) {
     val palette = AppleTheme.palette
     val accent = appleUsageAccent(usage.platform)
     val models = usage.models.sortedWith(
         compareByDescending<ModelUsageStat> { it.cost }.thenByDescending { it.totalTokens },
     )
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -669,7 +751,9 @@ private fun AppleModelUsageCard(usage: PlatformUsage) {
         } else {
             val shown = models.take(8)
             shown.forEachIndexed { index, model ->
-                Spacer(Modifier.height(16.dp))
+                if (index == 0) {
+                    if (fillHeight) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(16.dp))
+                }
                 val share = if (usage.totalCost > BigDecimal.ZERO) {
                     model.cost.divide(usage.totalCost, 6, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
                 } else if (usage.totalRequests > 0) {
@@ -730,8 +814,11 @@ private fun AppleModelUsageCard(usage: PlatformUsage) {
                     )
                 }
                 if (index != shown.lastIndex) {
-                    Spacer(Modifier.height(15.dp))
+                    if (fillHeight) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(15.dp))
                     AppleHairline()
+                    if (fillHeight) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(16.dp))
+                } else if (fillHeight) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -739,13 +826,17 @@ private fun AppleModelUsageCard(usage: PlatformUsage) {
 }
 
 @Composable
-private fun AppleToolUsageCard(usage: PlatformUsage) {
+private fun AppleToolUsageCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+) {
     val palette = AppleTheme.palette
     val accent = appleUsageAccent(usage.platform)
     val tools = usage.tools.sortedWith(compareByDescending<ToolUsageStat> { it.cost }.thenByDescending { it.calls })
     val totalCalls = tools.fold(0L) { acc, tool -> acc + tool.calls }.coerceAtLeast(usage.toolCalls)
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -763,44 +854,85 @@ private fun AppleToolUsageCard(usage: PlatformUsage) {
                 modifier = Modifier.weight(1f),
             )
         }
-        tools.forEachIndexed { index, tool ->
-            Spacer(Modifier.height(14.dp))
-            if (index == 0) {
-                AppleHairline()
-                Spacer(Modifier.height(12.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accent),
-                )
-                Spacer(Modifier.width(9.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
-                        text = toolDisplayName(tool.name),
-                        style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
-                    )
-                    val localized = toolDisplayName(tool.name)
-                    if (localized != tool.name) {
-                        BasicText(
-                            text = tool.name,
-                            style = AppleType.caption.copy(color = palette.secondaryLabel, fontSize = 11.sp),
-                        )
+        Spacer(Modifier.height(14.dp))
+        AppleHairline()
+        Spacer(Modifier.height(12.dp))
+        if (expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                tools.chunked(2).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                    ) {
+                        row.forEach { tool ->
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                AppleToolUsageLine(
+                                    tool = tool,
+                                    currency = usage.currency,
+                                    accent = accent,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(palette.secondaryFill.copy(alpha = if (palette.isDark) 0.72f else 0.62f))
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                )
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    BasicText(
-                        text = formatRequestCount(tool.calls) + " 次",
-                        style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
-                    )
-                    BasicText(
-                        text = formatMoney(tool.cost, usage.currency),
-                        style = AppleType.caption.copy(color = palette.secondaryLabel),
-                    )
-                }
             }
+        } else {
+            tools.forEach { tool ->
+                AppleToolUsageLine(
+                    tool = tool,
+                    currency = usage.currency,
+                    accent = accent,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleToolUsageLine(
+    tool: ToolUsageStat,
+    currency: Currency,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val palette = AppleTheme.palette
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(accent),
+        )
+        Spacer(Modifier.width(9.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(
+                text = toolDisplayName(tool.name),
+                style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+            )
+            val localized = toolDisplayName(tool.name)
+            if (localized != tool.name) {
+                BasicText(
+                    text = tool.name,
+                    style = AppleType.caption.copy(color = palette.secondaryLabel, fontSize = 11.sp),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            BasicText(
+                text = formatRequestCount(tool.calls) + " 次",
+                style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+            )
+            BasicText(
+                text = formatMoney(tool.cost, currency),
+                style = AppleType.caption.copy(color = palette.secondaryLabel),
+            )
         }
     }
 }

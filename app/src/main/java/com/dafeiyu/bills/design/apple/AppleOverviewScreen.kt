@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,6 +45,8 @@ import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
 import com.dafeiyu.bills.model.PlatformSummary
 import com.dafeiyu.bills.model.QuotaTier
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.formatMoney
 import com.dafeiyu.bills.ui.MainTab
 import com.dafeiyu.bills.ui.displayTitle
@@ -66,12 +70,12 @@ internal fun AppleOverviewScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = if (expanded) 28.dp else 18.dp,
-            end = if (expanded) 28.dp else 18.dp,
+            start = if (expanded) WideContentPadding else 18.dp,
+            end = if (expanded) WideContentPadding else 18.dp,
             top = statusTop + 12.dp,
             bottom = bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(WideGridGap),
     ) {
         item {
             AppleScreenHeading(
@@ -93,17 +97,12 @@ internal fun AppleOverviewScreen(
         if (data.isLoading) {
             item { AppleLoadingCard() }
         } else if (expanded) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    data.platformSummaries.forEach { summary ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            ApplePlatformSummaryCard(summary = summary, quotaShowsRemaining = quotaShowsRemaining)
-                        }
-                    }
-                }
+            items(data.platformSummaries, key = { "wide-${it.platform.name}" }) { summary ->
+                ApplePlatformSummaryCard(
+                    summary = summary,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    expanded = true,
+                )
             }
         } else {
             items(data.platformSummaries, key = { it.platform.name }) { summary ->
@@ -159,15 +158,23 @@ private fun AppleLoadingCard() {
 }
 
 @Composable
-private fun ApplePlatformSummaryCard(summary: PlatformSummary, quotaShowsRemaining: Boolean) {
+private fun ApplePlatformSummaryCard(
+    summary: PlatformSummary,
+    quotaShowsRemaining: Boolean,
+    expanded: Boolean = false,
+) {
     when (summary.platform) {
-        Platform.OPENCODE -> AppleOpenCodeSummaryCard(summary, quotaShowsRemaining)
-        Platform.DEEPSEEK -> AppleDeepSeekSummaryCard(summary)
+        Platform.OPENCODE -> AppleOpenCodeSummaryCard(summary, quotaShowsRemaining, expanded)
+        Platform.DEEPSEEK -> AppleDeepSeekSummaryCard(summary, expanded)
     }
 }
 
 @Composable
-private fun AppleOpenCodeSummaryCard(summary: PlatformSummary, quotaShowsRemaining: Boolean) {
+private fun AppleOpenCodeSummaryCard(
+    summary: PlatformSummary,
+    quotaShowsRemaining: Boolean,
+    expanded: Boolean = false,
+) {
     val palette = AppleTheme.palette
     val accent = palette.teal
     val hasTiers = summary.accounts.any { it.quotaTiers.isNotEmpty() }
@@ -207,58 +214,46 @@ private fun AppleOpenCodeSummaryCard(summary: PlatformSummary, quotaShowsRemaini
                 message = "添加后会显示 5 小时、本周和本月三档真实额度。",
             )
         } else {
-            summary.accounts.forEachIndexed { index, account ->
-                if (summary.accounts.size > 1) {
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
-                                text = account.name,
-                                style = AppleType.headline.copy(color = palette.label),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            BasicText(
-                                text = account.plan + " · " + account.role,
-                                style = AppleType.caption.copy(color = palette.secondaryLabel),
-                            )
-                        }
-                        BasicText(
-                            text = formatMoney(account.balance, account.currency),
-                            style = AppleType.moneyM.copy(color = palette.label),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                if (account.quotaTiers.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(palette.secondaryFill.copy(alpha = if (palette.isDark) 0.72f else 0.64f))
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+            Spacer(Modifier.height(16.dp))
+            if (summary.accounts.size > 1) {
+                if (expanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        account.quotaTiers.forEach { tier ->
-                            AppleQuotaTierRow(tier = tier, accent = accent, showRemaining = quotaShowsRemaining)
+                        summary.accounts.forEach { account ->
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                AppleOpenCodeAccountBlock(
+                                    account = account,
+                                    accent = accent,
+                                    quotaShowsRemaining = quotaShowsRemaining,
+                                    showHeader = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 } else {
-                    Spacer(Modifier.height(2.dp))
-                    BasicText(
-                        text = account.quotaCaption,
-                        style = AppleType.footnote.copy(color = palette.secondaryLabel),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppleMeter(progress = account.usageFraction, color = accent)
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        summary.accounts.forEach { account ->
+                            AppleOpenCodeAccountBlock(
+                                account = account,
+                                accent = accent,
+                                quotaShowsRemaining = quotaShowsRemaining,
+                                showHeader = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
-
-                if (index != summary.accounts.lastIndex) {
-                    Spacer(Modifier.height(16.dp))
-                    AppleHairline()
-                }
+            } else {
+                AppleOpenCodeAccountBlock(
+                    account = summary.accounts.first(),
+                    accent = accent,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    showHeader = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -281,6 +276,62 @@ private fun AppleOpenCodeSummaryCard(summary: PlatformSummary, quotaShowsRemaini
                 text = summary.footnote,
                 style = AppleType.caption.copy(color = palette.tertiaryLabel),
             )
+        }
+    }
+}
+
+@Composable
+private fun AppleOpenCodeAccountBlock(
+    account: AccountOverview,
+    accent: Color,
+    quotaShowsRemaining: Boolean,
+    showHeader: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val palette = AppleTheme.palette
+    Column(modifier = modifier) {
+        if (showHeader) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = account.name,
+                        style = AppleType.headline.copy(color = palette.label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    BasicText(
+                        text = account.plan + " · " + account.role,
+                        style = AppleType.caption.copy(color = palette.secondaryLabel),
+                    )
+                }
+                BasicText(
+                    text = formatMoney(account.balance, account.currency),
+                    style = AppleType.moneyM.copy(color = palette.label),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (account.quotaTiers.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.secondaryFill.copy(alpha = if (palette.isDark) 0.72f else 0.64f))
+                    .padding(horizontal = 14.dp, vertical = 15.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                account.quotaTiers.forEach { tier ->
+                    AppleQuotaTierRow(tier = tier, accent = accent, showRemaining = quotaShowsRemaining)
+                }
+            }
+        } else {
+            BasicText(
+                text = account.quotaCaption,
+                style = AppleType.footnote.copy(color = palette.secondaryLabel),
+            )
+            Spacer(Modifier.height(8.dp))
+            AppleMeter(progress = account.usageFraction, color = accent)
         }
     }
 }
@@ -343,7 +394,10 @@ private fun AppleQuotaTierRow(
 }
 
 @Composable
-private fun AppleDeepSeekSummaryCard(summary: PlatformSummary) {
+private fun AppleDeepSeekSummaryCard(
+    summary: PlatformSummary,
+    expanded: Boolean = false,
+) {
     val palette = AppleTheme.palette
     val accent = palette.blue
     val single = summary.accounts.singleOrNull()
@@ -394,30 +448,32 @@ private fun AppleDeepSeekSummaryCard(summary: PlatformSummary) {
                 Spacer(Modifier.height(13.dp))
                 AppleBalancePartsRow(parts = single.balanceParts)
             } else if (summary.accounts.size > 1) {
-                Spacer(Modifier.height(13.dp))
-                summary.accounts.forEachIndexed { index, account ->
+                Spacer(Modifier.height(15.dp))
+                if (expanded) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
-                                text = account.name,
-                                style = AppleType.callout.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            BasicText(
-                                text = account.resetCaption,
-                                style = AppleType.caption.copy(color = palette.secondaryLabel),
+                        summary.accounts.forEach { account ->
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                AppleDeepSeekAccountBlock(
+                                    account = account,
+                                    accent = accent,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        summary.accounts.forEach { account ->
+                            AppleDeepSeekAccountBlock(
+                                account = account,
+                                accent = accent,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        BasicText(
-                            text = formatMoney(account.balance, account.currency),
-                            style = AppleType.moneyM.copy(color = palette.label),
-                        )
                     }
-                    if (index != summary.accounts.lastIndex) AppleHairline()
                 }
             }
 
@@ -442,6 +498,57 @@ private fun AppleDeepSeekSummaryCard(summary: PlatformSummary) {
                 style = AppleType.caption.copy(color = palette.tertiaryLabel),
             )
         }
+    }
+}
+
+@Composable
+private fun AppleDeepSeekAccountBlock(
+    account: AccountOverview,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val palette = AppleTheme.palette
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(palette.secondaryFill.copy(alpha = if (palette.isDark) 0.72f else 0.64f))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = account.name,
+                    style = AppleType.callout.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    text = account.resetCaption,
+                    style = AppleType.caption.copy(color = palette.secondaryLabel),
+                )
+            }
+            BasicText(
+                text = formatMoney(account.balance, account.currency),
+                style = AppleType.moneyM.copy(color = palette.label),
+            )
+        }
+        if (account.balanceParts.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            AppleBalancePartsRow(parts = account.balanceParts)
+        }
+        Spacer(Modifier.height(11.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(
+                text = account.quotaCaption,
+                style = AppleType.caption.copy(color = palette.secondaryLabel),
+            )
+            BasicText(
+                text = "${(account.usageFraction.coerceIn(0f, 1f) * 100f).toInt()}%",
+                style = AppleType.caption.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        AppleMeter(progress = account.usageFraction, color = accent)
     }
 }
 

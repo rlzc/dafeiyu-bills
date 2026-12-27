@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.BillEntry
 import com.dafeiyu.bills.model.BillKind
 import com.dafeiyu.bills.model.DashboardData
@@ -67,12 +69,12 @@ internal fun AppleBillsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = if (expanded) 28.dp else 18.dp,
-            end = if (expanded) 28.dp else 18.dp,
+            start = if (expanded) WideContentPadding else 18.dp,
+            end = if (expanded) WideContentPadding else 18.dp,
             top = statusTop + 12.dp,
             bottom = bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(WideGridGap),
     ) {
         item {
             AppleScreenHeading(title = "账单")
@@ -80,16 +82,18 @@ internal fun AppleBillsScreen(
         if (expanded) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AppleSegmentedControl(
-                        options = listOf("全部", "OpenCode", "DeepSeek"),
-                        selectedIndex = filter,
-                        onSelected = { filter = it },
-                        modifier = Modifier.width(320.dp),
-                    )
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        AppleSegmentedControl(
+                            options = listOf("全部", "OpenCode", "DeepSeek"),
+                            selectedIndex = filter,
+                            onSelected = { filter = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     AppleBalanceStrip(data = data, modifier = Modifier.weight(1f))
                 }
             }
@@ -124,7 +128,7 @@ internal fun AppleBillsScreen(
             ) { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                 ) {
                     row.forEach { bill ->
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {

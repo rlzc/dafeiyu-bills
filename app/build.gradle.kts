@@ -16,8 +16,8 @@ android {
         applicationId = "com.dafeiyu.bills"
         minSdk = 31
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.5.3"
+        versionCode = 10
+        versionName = "0.5.4"
 
         vectorDrawables {
             useSupportLibrary = true

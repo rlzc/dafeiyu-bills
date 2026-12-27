@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +53,8 @@ import com.dafeiyu.bills.BuildConfig
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
 import com.dafeiyu.bills.design.ThemePack
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
 import com.dafeiyu.bills.model.formatMoney
@@ -88,71 +92,77 @@ internal fun AppleMeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = if (expanded) 28.dp else 18.dp,
-            end = if (expanded) 28.dp else 18.dp,
+            start = if (expanded) WideContentPadding else 18.dp,
+            end = if (expanded) WideContentPadding else 18.dp,
             top = statusTop + 12.dp,
             bottom = bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(WideGridGap),
     ) {
         item {
             AppleScreenHeading(title = "我的")
         }
         if (expanded) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(WideGridGap)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        AppleBrandCard(data = data)
-                        AppleSectionHeader(title = "外观风格")
+                        AppleBrandCard(
+                            data = data,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                         AppleAppearanceCard(
                             appearanceMode = appearanceMode,
                             onThemePackChange = onThemePackChange,
                             onAppearanceModeChange = onAppearanceModeChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-                        AppleSectionHeader(title = "应用图标")
-                        AppleIconLibraryCard(onAppIconChange = onAppIconChange)
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        AppleSectionHeader(title = "额度显示")
                         AppleQuotaDisplayCard(
                             quotaShowsRemaining = quotaShowsRemaining,
                             onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-                        AppleSectionHeader(title = "账户与数据")
-                        AppleAccountsDataGroup(
-                            openCodeCount = openCodeCount,
-                            deepSeekCount = deepSeekCount,
-                            appLockEnabled = appLockEnabled,
-                            notificationSettings = notificationSettings,
-                            onManageAccounts = onManageAccounts,
-                            onOpenConsoleTools = onOpenConsoleTools,
-                            onBackupRestore = onBackupRestore,
-                            onToggleAppLock = onToggleAppLock,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                    ) {
+                        AppleIconLibraryCard(
+                            onAppIconChange = onAppIconChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            expanded = true,
                         )
-                        AppleSectionHeader(title = "同步与更新")
-                        AppleSyncUpdateGroup(
-                            notificationSettings = notificationSettings,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
-                            onOpenUpdate = onOpenUpdate,
-                            onOpenGuide = onOpenGuide,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(WideGridGap),
+                        ) {
+                            AppleAccountsDataGroup(
+                                openCodeCount = openCodeCount,
+                                deepSeekCount = deepSeekCount,
+                                appLockEnabled = appLockEnabled,
+                                notificationSettings = notificationSettings,
+                                onManageAccounts = onManageAccounts,
+                                onOpenConsoleTools = onOpenConsoleTools,
+                                onBackupRestore = onBackupRestore,
+                                onToggleAppLock = onToggleAppLock,
+                                onOpenNotificationSettings = onOpenNotificationSettings,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            AppleSyncUpdateGroup(
+                                notificationSettings = notificationSettings,
+                                onOpenNotificationSettings = onOpenNotificationSettings,
+                                onOpenUpdate = onOpenUpdate,
+                                onOpenGuide = onOpenGuide,
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        }
                     }
                 }
             }
         } else {
             item { AppleBrandCard(data = data) }
-            item { AppleSectionHeader(title = "外观风格") }
             item {
                 AppleAppearanceCard(
                     appearanceMode = appearanceMode,
@@ -160,16 +170,13 @@ internal fun AppleMeScreen(
                     onAppearanceModeChange = onAppearanceModeChange,
                 )
             }
-            item { AppleSectionHeader(title = "应用图标") }
             item { AppleIconLibraryCard(onAppIconChange = onAppIconChange) }
-            item { AppleSectionHeader(title = "额度显示") }
             item {
                 AppleQuotaDisplayCard(
                     quotaShowsRemaining = quotaShowsRemaining,
                     onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
                 )
             }
-            item { AppleSectionHeader(title = "账户与数据") }
             item {
                 AppleAccountsDataGroup(
                     openCodeCount = openCodeCount,
@@ -183,7 +190,6 @@ internal fun AppleMeScreen(
                     onOpenNotificationSettings = onOpenNotificationSettings,
                 )
             }
-            item { AppleSectionHeader(title = "同步与更新") }
             item {
                 AppleSyncUpdateGroup(
                     notificationSettings = notificationSettings,
@@ -201,12 +207,16 @@ private fun AppleAppearanceCard(
     appearanceMode: AppearanceMode,
     onThemePackChange: (ThemePack) -> Unit,
     onAppearanceModeChange: (AppearanceMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val palette = AppleTheme.palette
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(16.dp),
         shape = RoundedCornerShape(24.dp),
     ) {
+        BasicText(text = "外观风格", style = AppleType.headline.copy(color = palette.label))
+        Spacer(Modifier.height(12.dp))
         AppleSegmentedControl(
             options = listOf("iOS 风格", "Miuix 风格"),
             selectedIndex = ThemePack.APPLE.ordinal,
@@ -227,13 +237,16 @@ private fun AppleAppearanceCard(
 private fun AppleQuotaDisplayCard(
     quotaShowsRemaining: Boolean,
     onQuotaShowsRemainingChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = AppleTheme.palette
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(16.dp),
         shape = RoundedCornerShape(24.dp),
     ) {
+        BasicText(text = "额度显示", style = AppleType.headline.copy(color = palette.label))
+        Spacer(Modifier.height(12.dp))
         AppleSegmentedControl(
             options = listOf("进度条显示剩余", "进度条显示已用"),
             selectedIndex = if (quotaShowsRemaining) 0 else 1,
@@ -259,9 +272,16 @@ private fun AppleAccountsDataGroup(
     onBackupRestore: () -> Unit,
     onToggleAppLock: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = AppleTheme.palette
-    AppleSettingsGroup {
+    AppleSettingsGroup(modifier = modifier) {
+        BasicText(
+            text = "账户与数据",
+            style = AppleType.headline.copy(color = palette.label),
+            modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+        )
+        AppleHairline()
         AppleProfileRow(
             icon = Icons.Rounded.AccountBalanceWallet,
             title = "已添加账号",
@@ -333,9 +353,16 @@ private fun AppleSyncUpdateGroup(
     onOpenNotificationSettings: () -> Unit,
     onOpenUpdate: () -> Unit,
     onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = AppleTheme.palette
-    AppleSettingsGroup {
+    AppleSettingsGroup(modifier = modifier) {
+        BasicText(
+            text = "同步与更新",
+            style = AppleType.headline.copy(color = palette.label),
+            modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+        )
+        AppleHairline()
         AppleProfileRow(
             icon = Icons.Rounded.DarkMode,
             title = "后台刷新",
@@ -375,10 +402,13 @@ private fun AppleSyncUpdateGroup(
 }
 
 @Composable
-private fun AppleBrandCard(data: DashboardData) {
+private fun AppleBrandCard(
+    data: DashboardData,
+    modifier: Modifier = Modifier,
+) {
     val palette = AppleTheme.palette
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -420,6 +450,8 @@ private fun AppleBrandCard(data: DashboardData) {
 @Composable
 private fun AppleIconLibraryCard(
     onAppIconChange: (AppIconSelection) -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
 ) {
     val palette = AppleTheme.palette
     val context = LocalContext.current
@@ -434,7 +466,7 @@ private fun AppleIconLibraryCard(
         }
     }
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(16.dp),
         shape = RoundedCornerShape(24.dp),
     ) {
@@ -469,6 +501,7 @@ private fun AppleIconLibraryCard(
                                 AppIconSelection(pack = pack, useCustom = false)
                             },
                             showAddPhoto = pack == null && !selection.useCustom,
+                            large = expanded,
                             onClick = {
                                 if (pack == null) picker.launch("image/*")
                                 else onAppIconChange(AppIconSelection(pack = pack, useCustom = false))
@@ -490,22 +523,24 @@ private fun AppleIconTile(
     showAddPhoto: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    large: Boolean = false,
 ) {
     val palette = AppleTheme.palette
     val shape = RoundedCornerShape(18.dp)
+    val iconSize = if (large) 68.dp else 64.dp
     Column(
         modifier = modifier
             .clip(shape)
             .background(if (selected) palette.blue.copy(alpha = 0.12f) else palette.card.copy(alpha = 0.58f))
             .border(if (selected) 1.5.dp else 0.75.dp, if (selected) palette.blue else palette.cardBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = if (large) 12.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showAddPhoto) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(iconSize)
                     .clip(RoundedCornerShape(16.dp))
                     .background(palette.blue.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center,
@@ -519,7 +554,7 @@ private fun AppleIconTile(
             }
         } else {
             DafeiyuBrandIcon(
-                size = 64.dp,
+                size = iconSize,
                 selectionOverride = selectionOverride,
                 contentDescription = label,
             )
@@ -538,10 +573,13 @@ private fun AppleIconTile(
 }
 
 @Composable
-private fun AppleSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+private fun AppleSettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val palette = AppleTheme.palette
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
             .background(palette.card)

@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.AnnouncementEntry
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
@@ -56,21 +58,36 @@ internal fun AppleNewsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = if (expanded) 28.dp else 18.dp,
-            end = if (expanded) 28.dp else 18.dp,
+            start = if (expanded) WideContentPadding else 18.dp,
+            end = if (expanded) WideContentPadding else 18.dp,
             top = statusTop + 12.dp,
             bottom = bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(WideGridGap),
     ) {
         item { AppleScreenHeading(title = "公告") }
         item {
-            AppleSegmentedControl(
-                options = listOf("全部", "DeepSeek", "OpenCode"),
-                selectedIndex = filter,
-                onSelected = { filter = it },
-                modifier = if (expanded) Modifier.width(420.dp) else Modifier.fillMaxWidth(),
-            )
+            if (expanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                ) {
+                    AppleSegmentedControl(
+                        options = listOf("全部", "DeepSeek", "OpenCode"),
+                        selectedIndex = filter,
+                        onSelected = { filter = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+            } else {
+                AppleSegmentedControl(
+                    options = listOf("全部", "DeepSeek", "OpenCode"),
+                    selectedIndex = filter,
+                    onSelected = { filter = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         if (entries.isEmpty()) {
             item {
@@ -95,7 +112,7 @@ internal fun AppleNewsScreen(
             ) { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                 ) {
                     row.forEach { entry ->
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {

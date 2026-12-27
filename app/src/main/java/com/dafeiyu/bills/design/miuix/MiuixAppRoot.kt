@@ -47,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
+import com.dafeiyu.bills.design.NarrowContentMaxWidth
 import com.dafeiyu.bills.design.ThemePack
+import com.dafeiyu.bills.design.WideBreakpoint
+import com.dafeiyu.bills.design.WideContentMaxWidth
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.ui.AppIconSelection
 import com.dafeiyu.bills.ui.MainTab
@@ -92,7 +95,7 @@ fun MiuixAppRoot(
         var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
         val scrollBehavior = MiuixScrollBehavior()
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-            val expanded = maxWidth >= 840.dp
+            val expanded = maxWidth >= WideBreakpoint
             MiuixAppScaffold(
                 modifier = Modifier.fillMaxSize(),
                 expanded = expanded,
@@ -249,7 +252,7 @@ private fun MiuixAppScaffold(
         ) {
             AnimatedContent(
                 targetState = selectedTab,
-                modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) 1160.dp else 760.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) WideContentMaxWidth else NarrowContentMaxWidth).fillMaxWidth(),
                 transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith

@@ -49,9 +49,9 @@ data class ApplePalette(
 
 private val LightApplePalette = ApplePalette(
     isDark = false,
-    background = Color(0xFFF2F2F7),
-    backgroundTop = Color(0xFFF9F9FB),
-    backgroundBottom = Color(0xFFF2F2F7),
+    background = Color(0xFFF7F7F7),
+    backgroundTop = Color(0xFFF7F7F7),
+    backgroundBottom = Color(0xFFF7F7F7),
     card = Color(0xFFFFFFFF),
     cardStrong = Color(0xFFFFFFFF),
     cardBorder = Color(0x12000000),
@@ -126,9 +126,7 @@ fun AppleTheme(
         val glass = GlasmioTheme.colors
         val base = if (darkTheme) DarkApplePalette else LightApplePalette
         val palette = base.copy(
-            background = glass.groupedBackground,
-            backgroundTop = glass.groupedBackground,
-            backgroundBottom = glass.groupedBackground,
+            // iOS 风格采用与 Miuix 一致的干净白色分组底；blue/teal 只用于控件强调色，不再污染整页背景。
             card = glass.elevatedBackground,
             elevated = glass.elevatedBackground,
             cardStrong = if (darkTheme) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),

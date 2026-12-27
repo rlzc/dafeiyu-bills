@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.AccountOverview
 import com.dafeiyu.bills.model.BalancePart
@@ -64,12 +68,12 @@ internal fun MiuixOverviewScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
-            start = if (expanded) 24.dp else 14.dp,
-            end = if (expanded) 24.dp else 14.dp,
+            start = if (expanded) WideContentPadding else 14.dp,
+            end = if (expanded) WideContentPadding else 14.dp,
             top = 4.dp,
             bottom = 28.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) WideGridGap else 12.dp),
     ) {
         if (data.isDemo) {
             item { MiuixDemoNotice() }
@@ -80,17 +84,12 @@ internal fun MiuixOverviewScreen(
         if (data.isLoading) {
             item { MiuixLoadingCard() }
         } else if (expanded) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    data.platformSummaries.forEach { summary ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            MiuixPlatformCard(summary = summary, quotaShowsRemaining = quotaShowsRemaining)
-                        }
-                    }
-                }
+            items(data.platformSummaries, key = { "wide-${it.platform.name}" }) { summary ->
+                MiuixPlatformCard(
+                    summary = summary,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    expanded = true,
+                )
             }
         } else {
             items(data.platformSummaries, key = { it.platform.name }) { summary ->
@@ -100,14 +99,17 @@ internal fun MiuixOverviewScreen(
         if (expanded && data.announcements.isNotEmpty()) {
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                 ) {
                     Column(modifier = Modifier.weight(1.9f)) {
                         SmallTitle(text = "最新公告")
                         MiuixAnnouncementPreview(data)
                     }
-                    Column(modifier = Modifier.weight(0.85f)) {
+                    Column(
+                        modifier = Modifier.weight(0.85f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         SmallTitle(text = "快捷操作")
                         MiuixAddAccountButton(onClick = onAddAccount)
                     }
@@ -209,15 +211,23 @@ private fun MiuixDemoNotice() {
 }
 
 @Composable
-private fun MiuixPlatformCard(summary: PlatformSummary, quotaShowsRemaining: Boolean) {
+private fun MiuixPlatformCard(
+    summary: PlatformSummary,
+    quotaShowsRemaining: Boolean,
+    expanded: Boolean = false,
+) {
     when (summary.platform) {
-        Platform.OPENCODE -> MiuixOpenCodeCard(summary, quotaShowsRemaining)
-        Platform.DEEPSEEK -> MiuixDeepSeekCard(summary)
+        Platform.OPENCODE -> MiuixOpenCodeCard(summary, quotaShowsRemaining, expanded)
+        Platform.DEEPSEEK -> MiuixDeepSeekCard(summary, expanded)
     }
 }
 
 @Composable
-private fun MiuixOpenCodeCard(summary: PlatformSummary, quotaShowsRemaining: Boolean) {
+private fun MiuixOpenCodeCard(
+    summary: PlatformSummary,
+    quotaShowsRemaining: Boolean,
+    expanded: Boolean = false,
+) {
     val colors = MiuixTheme.colorScheme
     val accent = miuixPlatformAccent(Platform.OPENCODE, colors.primary)
     val hasTiers = summary.accounts.any { it.quotaTiers.isNotEmpty() }
@@ -250,10 +260,7 @@ private fun MiuixOpenCodeCard(summary: PlatformSummary, quotaShowsRemaining: Boo
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            MiuixPill(
-                text = if (hasTiers) "3 档额度" else "OpenCode",
-                color = accent,
-            )
+            MiuixPill(text = if (hasTiers) "3 档额度" else "OpenCode", color = accent)
         }
 
         if (summary.accounts.isEmpty()) {
@@ -263,63 +270,46 @@ private fun MiuixOpenCodeCard(summary: PlatformSummary, quotaShowsRemaining: Boo
                 message = "添加后会显示 5 小时、本周和本月三档真实额度。",
             )
         } else {
-            summary.accounts.forEachIndexed { index, account ->
-                if (summary.accounts.size > 1) {
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            MiuixText(
-                                text = account.name,
-                                color = colors.onSurface,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            MiuixText(
-                                text = account.plan + " · " + account.role,
-                                color = colors.onSurfaceVariantSummary,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        MiuixText(
-                            text = formatMoney(account.balance, account.currency),
-                            color = colors.onSurface,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(15.dp))
-                if (account.quotaTiers.isNotEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(colors.secondaryContainer.copy(alpha = if (colors.background == Color.Black) 0.58f else 0.72f))
-                            .padding(horizontal = 14.dp, vertical = 15.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+            Spacer(Modifier.height(16.dp))
+            if (summary.accounts.size > 1) {
+                if (expanded) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        account.quotaTiers.forEach { tier ->
-                            MiuixQuotaTierRow(tier = tier, accent = accent, showRemaining = quotaShowsRemaining)
+                        summary.accounts.forEach { account ->
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                MiuixOpenCodeAccountBlock(
+                                    account = account,
+                                    accent = accent,
+                                    quotaShowsRemaining = quotaShowsRemaining,
+                                    showHeader = true,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 } else {
-                    MiuixText(
-                        text = account.quotaCaption,
-                        color = colors.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    MiuixMeter(progress = account.usageFraction, color = accent)
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        summary.accounts.forEach { account ->
+                            MiuixOpenCodeAccountBlock(
+                                account = account,
+                                accent = accent,
+                                quotaShowsRemaining = quotaShowsRemaining,
+                                showHeader = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
-
-                if (index != summary.accounts.lastIndex) {
-                    Spacer(Modifier.height(16.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.dividerLine))
-                }
+            } else {
+                MiuixOpenCodeAccountBlock(
+                    account = summary.accounts.first(),
+                    accent = accent,
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    showHeader = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -339,6 +329,68 @@ private fun MiuixOpenCodeCard(summary: PlatformSummary, quotaShowsRemaining: Boo
             }
             Spacer(Modifier.height(10.dp))
             MiuixText(text = summary.footnote, color = colors.onSurfaceVariantSummary, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun MiuixOpenCodeAccountBlock(
+    account: AccountOverview,
+    accent: Color,
+    quotaShowsRemaining: Boolean,
+    showHeader: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(modifier = modifier) {
+        if (showHeader) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    MiuixText(
+                        text = account.name,
+                        color = colors.onSurface,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    MiuixText(
+                        text = account.plan + " · " + account.role,
+                        color = colors.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
+                    )
+                }
+                MiuixText(
+                    text = formatMoney(account.balance, account.currency),
+                    color = colors.onSurface,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (account.quotaTiers.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colors.secondaryContainer.copy(alpha = if (colors.background == Color.Black) 0.58f else 0.72f))
+                    .padding(horizontal = 14.dp, vertical = 15.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                account.quotaTiers.forEach { tier ->
+                    MiuixQuotaTierRow(tier = tier, accent = accent, showRemaining = quotaShowsRemaining)
+                }
+            }
+        } else {
+            MiuixText(
+                text = account.quotaCaption,
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            MiuixMeter(progress = account.usageFraction, color = accent)
         }
     }
 }
@@ -402,7 +454,10 @@ private fun MiuixQuotaTierRow(
 }
 
 @Composable
-private fun MiuixDeepSeekCard(summary: PlatformSummary) {
+private fun MiuixDeepSeekCard(
+    summary: PlatformSummary,
+    expanded: Boolean = false,
+) {
     val colors = MiuixTheme.colorScheme
     val accent = colors.primary
     val single = summary.accounts.singleOrNull()
@@ -464,37 +519,31 @@ private fun MiuixDeepSeekCard(summary: PlatformSummary) {
                 Spacer(Modifier.height(13.dp))
                 MiuixBalancePartsRow(parts = single.balanceParts)
             } else if (summary.accounts.size > 1) {
-                Spacer(Modifier.height(13.dp))
-                summary.accounts.forEachIndexed { index, account ->
+                Spacer(Modifier.height(15.dp))
+                if (expanded) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            MiuixText(
-                                text = account.name,
-                                color = colors.onSurface,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            MiuixText(
-                                text = account.resetCaption,
-                                color = colors.onSurfaceVariantSummary,
-                                fontSize = 12.sp,
+                        summary.accounts.forEach { account ->
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                MiuixDeepSeekAccountBlock(
+                                    account = account,
+                                    accent = accent,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        summary.accounts.forEach { account ->
+                            MiuixDeepSeekAccountBlock(
+                                account = account,
+                                accent = accent,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        MiuixText(
-                            text = formatMoney(account.balance, account.currency),
-                            color = colors.onSurface,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    if (index != summary.accounts.lastIndex) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.dividerLine))
                     }
                 }
             }
@@ -517,6 +566,65 @@ private fun MiuixDeepSeekCard(summary: PlatformSummary) {
             Spacer(Modifier.height(10.dp))
             MiuixText(text = summary.footnote, color = colors.onSurfaceVariantSummary, fontSize = 12.sp)
         }
+    }
+}
+
+@Composable
+private fun MiuixDeepSeekAccountBlock(
+    account: AccountOverview,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.secondaryContainer.copy(alpha = 0.72f))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                MiuixText(
+                    text = account.name,
+                    color = colors.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                MiuixText(
+                    text = account.resetCaption,
+                    color = colors.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                )
+            }
+            MiuixText(
+                text = formatMoney(account.balance, account.currency),
+                color = colors.onSurface,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        if (account.balanceParts.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            MiuixBalancePartsRow(parts = account.balanceParts)
+        }
+        Spacer(Modifier.height(11.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            MiuixText(
+                text = account.quotaCaption,
+                color = colors.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+            )
+            MiuixText(
+                text = "${(account.usageFraction.coerceIn(0f, 1f) * 100f).toInt()}%",
+                color = colors.onSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        MiuixMeter(progress = account.usageFraction, color = accent)
     }
 }
 

@@ -57,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
+import com.dafeiyu.bills.design.NarrowContentMaxWidth
 import com.dafeiyu.bills.design.ThemePack
+import com.dafeiyu.bills.design.WideBreakpoint
+import com.dafeiyu.bills.design.WideContentMaxWidth
 import com.dafeiyu.bills.model.AccountHealth
 import com.dafeiyu.bills.model.DashboardData
 import com.dafeiyu.bills.model.Platform
@@ -109,7 +112,7 @@ fun AppleAppRoot(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().background(palette.background),
         ) {
-            val expanded = maxWidth >= 840.dp
+            val expanded = maxWidth >= WideBreakpoint
             val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             var refreshing by remember { mutableStateOf(false) }
@@ -129,28 +132,30 @@ fun AppleAppRoot(
                 modifier = Modifier.fillMaxSize(),
                 sampledContent = {
                     Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
-                        // 极淡的蓝/青环境光，让底部与右上角的清透玻璃有可折射的色彩，而不是灰蒙蒙一片。
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        palette.blue.copy(alpha = if (palette.isDark) 0.15f else 0.10f),
-                                        Color.Transparent,
+                        // 深色模式保留极淡的蓝/青环境光；亮色模式彻底移除，使用干净的白色分组底。
+                        if (palette.isDark) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            palette.blue.copy(alpha = 0.15f),
+                                            Color.Transparent,
+                                        ),
+                                        center = Offset(size.width * 0.10f, size.height * 0.93f),
+                                        radius = size.width * 0.85f,
                                     ),
-                                    center = Offset(size.width * 0.10f, size.height * 0.93f),
-                                    radius = size.width * 0.85f,
-                                ),
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        palette.teal.copy(alpha = if (palette.isDark) 0.11f else 0.08f),
-                                        Color.Transparent,
+                                )
+                                drawRect(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            palette.teal.copy(alpha = 0.11f),
+                                            Color.Transparent,
+                                        ),
+                                        center = Offset(size.width * 0.95f, size.height * 0.72f),
+                                        radius = size.width * 0.72f,
                                     ),
-                                    center = Offset(size.width * 0.95f, size.height * 0.72f),
-                                    radius = size.width * 0.72f,
-                                ),
-                            )
+                                )
+                            }
                         }
                         AppleTabContent(
                             selectedTab = selectedTab,
@@ -281,7 +286,7 @@ private fun AppleTabContent(
     ) {
         AnimatedContent(
             targetState = selectedTab,
-            modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) 1160.dp else 760.dp).fillMaxWidth(),
+            modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) WideContentMaxWidth else NarrowContentMaxWidth).fillMaxWidth(),
             transitionSpec = {
                 val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                 (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith

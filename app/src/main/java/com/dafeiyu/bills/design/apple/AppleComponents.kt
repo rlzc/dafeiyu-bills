@@ -712,24 +712,25 @@ fun AppleLiquidBackground(
 ) {
     val palette = AppleTheme.palette
     Box(modifier = modifier.background(palette.background)) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(palette.backgroundTop, palette.backgroundBottom),
-                ),
-            )
-            // 干净的系统分组背景：只在顶部保留一层极淡的光感，不再铺彩色光斑，
-            // 让 Liquid Glass 的折射/高光出现在标签栏、按钮等真正的“玻璃控件”上。
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (palette.isDark) 0.045f else 0.55f),
-                        Color.Transparent,
+        if (palette.isDark) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(palette.backgroundTop, palette.backgroundBottom),
                     ),
-                    startY = 0f,
-                    endY = size.height * 0.32f,
-                ),
-            )
+                )
+                // 深色模式保留极淡顶光；亮色模式使用均匀纯白底，避免出现蓝底或灰蓝渐变。
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.045f),
+                            Color.Transparent,
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.32f,
+                    ),
+                )
+            }
         }
         content()
     }

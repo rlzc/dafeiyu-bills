@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.dafeiyu.bills.BuildConfig
 import com.dafeiyu.bills.background.NotificationSettings
 import com.dafeiyu.bills.design.AppearanceMode
+import com.dafeiyu.bills.design.WideContentPadding
+import com.dafeiyu.bills.design.WideGridGap
 import com.dafeiyu.bills.design.ThemePack
 import com.dafeiyu.bills.model.AnnouncementEntry
 import com.dafeiyu.bills.model.DashboardData
@@ -92,21 +94,27 @@ internal fun MiuixNewsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
-            start = if (expanded) 24.dp else 14.dp,
-            end = if (expanded) 24.dp else 14.dp,
+            start = if (expanded) WideContentPadding else 14.dp,
+            end = if (expanded) WideContentPadding else 14.dp,
             top = 4.dp,
             bottom = 28.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) WideGridGap else 12.dp),
     ) {
         item {
             if (expanded) {
-                Box(modifier = Modifier.width(360.dp)) {
-                    MiuixSegmentedControl(
-                        options = listOf("全部", "DeepSeek", "OpenCode"),
-                        selectedIndex = filter,
-                        onSelected = { filter = it },
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        MiuixSegmentedControl(
+                            options = listOf("全部", "DeepSeek", "OpenCode"),
+                            selectedIndex = filter,
+                            onSelected = { filter = it },
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
                 }
             } else {
                 MiuixSegmentedControl(
@@ -158,7 +166,7 @@ internal fun MiuixNewsScreen(
             ) { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                 ) {
                     row.forEach { entry ->
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -296,68 +304,74 @@ internal fun MiuixMeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentPadding = PaddingValues(
-            start = if (expanded) 24.dp else 14.dp,
-            end = if (expanded) 24.dp else 14.dp,
+            start = if (expanded) WideContentPadding else 14.dp,
+            end = if (expanded) WideContentPadding else 14.dp,
             top = 4.dp,
             bottom = 28.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) WideGridGap else 12.dp),
     ) {
         if (expanded) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(WideGridGap)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
                     ) {
-                        MiuixBrandCard(data = data)
-                        SmallTitle(text = "外观风格")
+                        MiuixBrandCard(
+                            data = data,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                         MiuixAppearanceCard(
                             appearanceMode = appearanceMode,
                             onThemePackChange = onThemePackChange,
                             onAppearanceModeChange = onAppearanceModeChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-                        SmallTitle(text = "应用图标")
-                        MiuixIconLibraryCard(onAppIconChange = onAppIconChange)
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        SmallTitle(text = "额度显示")
                         MiuixQuotaDisplayCard(
                             quotaShowsRemaining = quotaShowsRemaining,
                             onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-                        SmallTitle(text = "账户与数据")
-                        MiuixAccountsDataGroup(
-                            openCodeCount = openCodeCount,
-                            deepSeekCount = deepSeekCount,
-                            appLockEnabled = appLockEnabled,
-                            notificationSettings = notificationSettings,
-                            onManageAccounts = onManageAccounts,
-                            onOpenConsoleTools = onOpenConsoleTools,
-                            onBackupRestore = onBackupRestore,
-                            onToggleAppLock = onToggleAppLock,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(WideGridGap),
+                    ) {
+                        MiuixIconLibraryCard(
+                            onAppIconChange = onAppIconChange,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            expanded = true,
                         )
-                        SmallTitle(text = "同步与更新")
-                        MiuixSyncUpdateGroup(
-                            notificationSettings = notificationSettings,
-                            onOpenNotificationSettings = onOpenNotificationSettings,
-                            onOpenUpdate = onOpenUpdate,
-                            onOpenGuide = onOpenGuide,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(WideGridGap),
+                        ) {
+                            MiuixAccountsDataGroup(
+                                openCodeCount = openCodeCount,
+                                deepSeekCount = deepSeekCount,
+                                appLockEnabled = appLockEnabled,
+                                notificationSettings = notificationSettings,
+                                onManageAccounts = onManageAccounts,
+                                onOpenConsoleTools = onOpenConsoleTools,
+                                onBackupRestore = onBackupRestore,
+                                onToggleAppLock = onToggleAppLock,
+                                onOpenNotificationSettings = onOpenNotificationSettings,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            MiuixSyncUpdateGroup(
+                                notificationSettings = notificationSettings,
+                                onOpenNotificationSettings = onOpenNotificationSettings,
+                                onOpenUpdate = onOpenUpdate,
+                                onOpenGuide = onOpenGuide,
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        }
                     }
                 }
             }
         } else {
             item { MiuixBrandCard(data = data) }
-            item { SmallTitle(text = "外观风格") }
             item {
                 MiuixAppearanceCard(
                     appearanceMode = appearanceMode,
@@ -365,16 +379,13 @@ internal fun MiuixMeScreen(
                     onAppearanceModeChange = onAppearanceModeChange,
                 )
             }
-            item { SmallTitle(text = "应用图标") }
             item { MiuixIconLibraryCard(onAppIconChange = onAppIconChange) }
-            item { SmallTitle(text = "额度显示") }
             item {
                 MiuixQuotaDisplayCard(
                     quotaShowsRemaining = quotaShowsRemaining,
                     onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
                 )
             }
-            item { SmallTitle(text = "账户与数据") }
             item {
                 MiuixAccountsDataGroup(
                     openCodeCount = openCodeCount,
@@ -388,7 +399,6 @@ internal fun MiuixMeScreen(
                     onOpenNotificationSettings = onOpenNotificationSettings,
                 )
             }
-            item { SmallTitle(text = "同步与更新") }
             item {
                 MiuixSyncUpdateGroup(
                     notificationSettings = notificationSettings,
@@ -402,10 +412,13 @@ internal fun MiuixMeScreen(
 }
 
 @Composable
-private fun MiuixBrandCard(data: DashboardData) {
+private fun MiuixBrandCard(
+    data: DashboardData,
+    modifier: Modifier = Modifier,
+) {
     val colors = MiuixTheme.colorScheme
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(18.dp),
         cornerRadius = 24.dp,
     ) {
@@ -455,12 +468,21 @@ private fun MiuixAppearanceCard(
     appearanceMode: AppearanceMode,
     onThemePackChange: (ThemePack) -> Unit,
     onAppearanceModeChange: (AppearanceMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(16.dp),
         cornerRadius = 22.dp,
     ) {
+        MiuixText(
+            text = "外观风格",
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
         MiuixSegmentedControl(
             options = listOf("iOS 风格", "Miuix 风格"),
             selectedIndex = ThemePack.MIUIX.ordinal,
@@ -479,13 +501,21 @@ private fun MiuixAppearanceCard(
 private fun MiuixQuotaDisplayCard(
     quotaShowsRemaining: Boolean,
     onQuotaShowsRemainingChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(16.dp),
         cornerRadius = 22.dp,
     ) {
+        MiuixText(
+            text = "额度显示",
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
         MiuixSegmentedControl(
             options = listOf("进度条显示剩余", "进度条显示已用"),
             selectedIndex = if (quotaShowsRemaining) 0 else 1,
@@ -512,9 +542,18 @@ private fun MiuixAccountsDataGroup(
     onBackupRestore: () -> Unit,
     onToggleAppLock: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    MiuixSettingsGroup {
+    MiuixSettingsGroup(modifier = modifier) {
+        MiuixText(
+            text = "账户与数据",
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 11.dp, bottom = 11.dp),
+        )
+        MiuixDivider()
         MiuixSettingRow(
             icon = Icons.Rounded.AccountBalanceWallet,
             title = "已添加账号",
@@ -586,9 +625,18 @@ private fun MiuixSyncUpdateGroup(
     onOpenNotificationSettings: () -> Unit,
     onOpenUpdate: () -> Unit,
     onOpenGuide: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    MiuixSettingsGroup {
+    MiuixSettingsGroup(modifier = modifier) {
+        MiuixText(
+            text = "同步与更新",
+            color = colors.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 11.dp, bottom = 11.dp),
+        )
+        MiuixDivider()
         MiuixSettingRow(
             icon = Icons.Rounded.DarkMode,
             title = "后台刷新",
@@ -630,6 +678,8 @@ private fun MiuixSyncUpdateGroup(
 @Composable
 private fun MiuixIconLibraryCard(
     onAppIconChange: (AppIconSelection) -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
@@ -644,7 +694,7 @@ private fun MiuixIconLibraryCard(
         }
     }
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(16.dp),
         cornerRadius = 22.dp,
     ) {
@@ -683,6 +733,7 @@ private fun MiuixIconLibraryCard(
                                 AppIconSelection(pack = pack, useCustom = false)
                             },
                             showAddPhoto = pack == null && !selection.useCustom,
+                            large = expanded,
                             onClick = {
                                 if (pack == null) picker.launch("image/*")
                                 else onAppIconChange(AppIconSelection(pack = pack, useCustom = false))
@@ -704,22 +755,24 @@ private fun MiuixIconTile(
     showAddPhoto: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    large: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
+    val iconSize = if (large) 68.dp else 64.dp
     Column(
         modifier = modifier
             .clip(shape)
             .background(if (selected) colors.primary.copy(alpha = 0.13f) else colors.surfaceContainer)
             .border(if (selected) 1.5.dp else 0.75.dp, if (selected) colors.primary else colors.dividerLine, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = if (large) 12.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showAddPhoto) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(iconSize)
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.primary.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center,
@@ -733,7 +786,7 @@ private fun MiuixIconTile(
             }
         } else {
             DafeiyuBrandIcon(
-                size = 64.dp,
+                size = iconSize,
                 selectionOverride = selectionOverride,
                 contentDescription = label,
             )
@@ -751,10 +804,12 @@ private fun MiuixIconTile(
 }
 
 @Composable
-private fun MiuixSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    // 与页面顶部「外观风格」「额度显示」保持同一套 Miuix Card 容器，避免上下区域一个有卡片底、一个直接落在页面底色上。
+private fun MiuixSettingsGroup(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
         cornerRadius = 22.dp,
     ) {
