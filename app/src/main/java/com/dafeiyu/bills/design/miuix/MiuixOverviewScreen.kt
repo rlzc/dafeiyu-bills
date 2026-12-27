@@ -55,6 +55,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun MiuixOverviewScreen(
     data: DashboardData,
+    expanded: Boolean = false,
     scrollBehavior: ScrollBehavior,
     onAddAccount: () -> Unit,
     quotaShowsRemaining: Boolean = true,
@@ -62,52 +63,90 @@ internal fun MiuixOverviewScreen(
     val colors = MiuixTheme.colorScheme
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = if (expanded) 24.dp else 14.dp,
+            end = if (expanded) 24.dp else 14.dp,
+            top = 4.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
     ) {
         if (data.isDemo) {
-            item {
-                MiuixDemoNotice()
-            }
+            item { MiuixDemoNotice() }
         }
         if (data.syncMessages.isNotEmpty()) {
             item { MiuixSyncMessagesCard(data.syncMessages) }
         }
         if (data.isLoading) {
             item { MiuixLoadingCard() }
+        } else if (expanded) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    data.platformSummaries.forEach { summary ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            MiuixPlatformCard(summary = summary, quotaShowsRemaining = quotaShowsRemaining)
+                        }
+                    }
+                }
+            }
         } else {
             items(data.platformSummaries, key = { it.platform.name }) { summary ->
                 MiuixPlatformCard(summary = summary, quotaShowsRemaining = quotaShowsRemaining)
             }
         }
-        item {
-            Spacer(Modifier.height(2.dp))
-            MiuixButton(
-                onClick = onAddAccount,
-                modifier = Modifier.fillMaxWidth(),
-                colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Image(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(colors.onPrimary),
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(7.dp))
-                MiuixText(
-                    text = "添加账号",
-                    color = colors.onPrimary,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+        if (expanded && data.announcements.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1.9f)) {
+                        SmallTitle(text = "最新公告")
+                        MiuixAnnouncementPreview(data)
+                    }
+                    Column(modifier = Modifier.weight(0.85f)) {
+                        SmallTitle(text = "快捷操作")
+                        MiuixAddAccountButton(onClick = onAddAccount)
+                    }
+                }
+            }
+        } else {
+            item { MiuixAddAccountButton(onClick = onAddAccount) }
+            if (data.announcements.isNotEmpty()) {
+                item { SmallTitle(text = "最新公告") }
+                item { MiuixAnnouncementPreview(data) }
             }
         }
-        item {
-            SmallTitle(text = "最新公告")
-        }
-        item {
-            MiuixAnnouncementPreview(data)
-        }
+    }
+}
+
+@Composable
+private fun MiuixAddAccountButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    MiuixButton(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary(),
+    ) {
+        Image(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(colors.onPrimary),
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        MiuixText(
+            text = "添加账号",
+            color = colors.onPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

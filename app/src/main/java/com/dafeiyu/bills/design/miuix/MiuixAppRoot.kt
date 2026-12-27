@@ -92,9 +92,10 @@ fun MiuixAppRoot(
         var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
         val scrollBehavior = MiuixScrollBehavior()
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
-            val expanded = maxWidth >= 760.dp
+            val expanded = maxWidth >= 840.dp
             MiuixAppScaffold(
                 modifier = Modifier.fillMaxSize(),
+                expanded = expanded,
                 selectedTab = selectedTab,
                 onSelected = { tab ->
                     selectedTab = tab
@@ -128,6 +129,7 @@ fun MiuixAppRoot(
 @Composable
 private fun MiuixAppScaffold(
     modifier: Modifier,
+    expanded: Boolean,
     selectedTab: MainTab,
     onSelected: (MainTab) -> Unit,
     scrollBehavior: top.yukonga.miuix.kmp.basic.ScrollBehavior,
@@ -247,7 +249,7 @@ private fun MiuixAppScaffold(
         ) {
             AnimatedContent(
                 targetState = selectedTab,
-                modifier = Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) 1160.dp else 760.dp).fillMaxWidth(),
                 transitionSpec = {
                     val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                     (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith
@@ -258,24 +260,29 @@ private fun MiuixAppScaffold(
                 when (tab) {
                     MainTab.OVERVIEW -> MiuixOverviewScreen(
                         data = data,
+                        expanded = expanded,
                         scrollBehavior = scrollBehavior,
                         onAddAccount = onAddAccount,
                         quotaShowsRemaining = quotaShowsRemaining,
                     )
                     MainTab.USAGE -> MiuixUsageScreen(
                         data = data,
+                        expanded = expanded,
                         scrollBehavior = scrollBehavior,
                     )
                     MainTab.BILLS -> MiuixBillsScreen(
                         data = data,
+                        expanded = expanded,
                         scrollBehavior = scrollBehavior,
                     )
                     MainTab.NEWS -> MiuixNewsScreen(
                         data = data,
+                        expanded = expanded,
                         scrollBehavior = scrollBehavior,
                     )
                     MainTab.ME -> MiuixMeScreen(
                         data = data,
+                        expanded = expanded,
                         scrollBehavior = scrollBehavior,
                         appearanceMode = appearanceMode,
                         onThemePackChange = onThemePackChange,

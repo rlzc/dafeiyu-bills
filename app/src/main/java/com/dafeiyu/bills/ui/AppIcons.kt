@@ -52,6 +52,14 @@ enum class AppIconPack(
     FULL("full", "吃饱鱼", R.drawable.ic_dafeiyu_icon_full, "LauncherFull"),
     PRESSURE("pressure", "压力鱼", R.drawable.ic_dafeiyu_icon_pressure, "LauncherPressure"),
     SLEEP("sleep", "深睡鱼", R.drawable.ic_dafeiyu_icon_sleep, "LauncherSleep"),
+    TOKEN("token", "存钱鱼", R.drawable.ic_dafeiyu_icon_token, "LauncherToken"),
+    MULTIMODAL("multimodal", "多模态鱼", R.drawable.ic_dafeiyu_icon_multimodal, "LauncherMultimodal"),
+    THUMB("thumb", "点赞鱼", R.drawable.ic_dafeiyu_icon_thumb, "LauncherThumb"),
+    WHALE("whale", "哦鲸鲸", R.drawable.ic_dafeiyu_icon_whale, "LauncherWhale"),
+    NEWS("news", "预告鱼", R.drawable.ic_dafeiyu_icon_news, "LauncherNews"),
+    RAISE("raise", "养鱼吧", R.drawable.ic_dafeiyu_icon_raise, "LauncherRaise"),
+    BOWL("bowl", "一碗鱼", R.drawable.ic_dafeiyu_icon_bowl, "LauncherBowl"),
+    OSS("oss", "开源鱼", R.drawable.ic_dafeiyu_icon_oss, "LauncherOss"),
     ;
 
     companion object {

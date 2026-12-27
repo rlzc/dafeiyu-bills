@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,7 +92,7 @@ internal fun AppleUsageScreen(
                     selectedPlatform = it
                     selectedMetric = 0
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (expanded) Modifier.width(360.dp) else Modifier.fillMaxWidth(),
             )
         }
         if (usage == null) {
@@ -110,6 +111,70 @@ internal fun AppleUsageScreen(
                     )
                 }
             }
+            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                item {
+                    AppleGoModelsEntryCard(
+                        goModels = data.goModels,
+                        plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                        onClick = { showGoModels = true },
+                    )
+                }
+            }
+        } else if (expanded) {
+            val hasBreakdown = usage.models.any { it.totalTokens > 0L }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (hasBreakdown) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            AppleUsageSummaryCard(
+                                usage = usage,
+                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                            )
+                            AppleTokenBreakdownCard(
+                                usage = usage,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                    } else {
+                        AppleUsageSummaryCard(usage = usage)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            AppleUsageTrendCard(
+                                usage = usage,
+                                metricIndex = selectedMetric,
+                                onMetricChange = { selectedMetric = it },
+                            )
+                            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                                AppleGoModelsEntryCard(
+                                    goModels = data.goModels,
+                                    plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                                    onClick = { showGoModels = true },
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            AppleModelUsageCard(usage)
+                            if (usage.tools.isNotEmpty()) {
+                                AppleToolUsageCard(usage)
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             item { AppleUsageSummaryCard(usage) }
             if (usage.models.any { it.totalTokens > 0L }) {
@@ -126,14 +191,14 @@ internal fun AppleUsageScreen(
             if (usage.tools.isNotEmpty()) {
                 item { AppleToolUsageCard(usage) }
             }
-        }
-        if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
-            item {
-                AppleGoModelsEntryCard(
-                    goModels = data.goModels,
-                    plan = goPlanFor(data.summary(Platform.OPENCODE)),
-                    onClick = { showGoModels = true },
-                )
+            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                item {
+                    AppleGoModelsEntryCard(
+                        goModels = data.goModels,
+                        plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                        onClick = { showGoModels = true },
+                    )
+                }
             }
         }
     }
@@ -231,11 +296,14 @@ private fun appleUsageTitle(usage: PlatformUsage): String = when (usage.platform
 }
 
 @Composable
-private fun AppleUsageSummaryCard(usage: PlatformUsage) {
+private fun AppleUsageSummaryCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+) {
     val palette = AppleTheme.palette
     val accent = appleUsageAccent(usage.platform)
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {
@@ -332,7 +400,10 @@ private data class TokenSegment(
 )
 
 @Composable
-private fun AppleTokenBreakdownCard(usage: PlatformUsage) {
+private fun AppleTokenBreakdownCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+) {
     val palette = AppleTheme.palette
     val input = usage.models.sumOf { it.inputTokens }
     val output = usage.models.sumOf { it.outputTokens }
@@ -355,7 +426,7 @@ private fun AppleTokenBreakdownCard(usage: PlatformUsage) {
         )
     }.filter { it.value > 0L }
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(18.dp),
         shape = RoundedCornerShape(28.dp),
     ) {

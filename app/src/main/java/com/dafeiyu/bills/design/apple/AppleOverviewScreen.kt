@@ -117,12 +117,26 @@ internal fun AppleOverviewScreen(
             )
         }
         item {
-            ApplePrimaryButton(
-                text = "添加账号",
-                onClick = onAddAccount,
-                icon = Icons.Rounded.Add,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (expanded) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    ApplePrimaryButton(
+                        text = "添加账号",
+                        onClick = onAddAccount,
+                        icon = Icons.Rounded.Add,
+                        modifier = Modifier.width(320.dp),
+                    )
+                }
+            } else {
+                ApplePrimaryButton(
+                    text = "添加账号",
+                    onClick = onAddAccount,
+                    icon = Icons.Rounded.Add,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

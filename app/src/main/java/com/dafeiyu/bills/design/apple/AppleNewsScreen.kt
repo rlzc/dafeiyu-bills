@@ -3,13 +3,16 @@ package com.dafeiyu.bills.design.apple
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,7 +69,7 @@ internal fun AppleNewsScreen(
                 options = listOf("全部", "DeepSeek", "OpenCode"),
                 selectedIndex = filter,
                 onSelected = { filter = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = if (expanded) Modifier.width(420.dp) else Modifier.fillMaxWidth(),
             )
         }
         if (entries.isEmpty()) {
@@ -85,6 +88,28 @@ internal fun AppleNewsScreen(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+        } else if (expanded) {
+            items(
+                items = entries.chunked(2),
+                key = { row -> row.joinToString("|") { it.id } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    row.forEach { entry ->
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            AppleAnnouncementCard(
+                                entry = entry,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    if (row.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
         } else {
             items(entries, key = { it.id }) { entry -> AppleAnnouncementCard(entry = entry) }
         }
@@ -92,13 +117,16 @@ internal fun AppleNewsScreen(
 }
 
 @Composable
-private fun AppleAnnouncementCard(entry: AnnouncementEntry) {
+private fun AppleAnnouncementCard(
+    entry: AnnouncementEntry,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val palette = AppleTheme.palette
     val accent = platformAccent(entry.platform, palette)
     val hasUrl = !entry.url.isNullOrBlank()
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(17.dp),
         shape = RoundedCornerShape(24.dp),
         onClick = { ArticleReaderActivity.open(context, entry) },

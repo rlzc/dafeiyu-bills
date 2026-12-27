@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,7 +104,7 @@ fun OnboardingScreen(
         BackHandler(enabled = replay && onClose != null) { onClose?.invoke() }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(palette.background)) {
-            val expanded = maxWidth >= 760.dp
+            val expanded = maxWidth >= 840.dp
             AppleLiquidBackground(modifier = Modifier.fillMaxSize())
             Box(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
@@ -115,7 +117,7 @@ fun OnboardingScreen(
                         .padding(horizontal = if (expanded) 40.dp else 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth()) {
+                    Column(modifier = Modifier.widthIn(max = 1120.dp).fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -161,7 +163,7 @@ fun OnboardingScreen(
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 when (currentStep) {
                                     0 -> GuideWelcomeStep(expanded = expanded)
-                                    1 -> GuidePagesStep()
+                                    1 -> GuidePagesStep(expanded = expanded)
                                     2 -> GuideStyleStep(
                                         expanded = expanded,
                                         selectedTheme = selectedTheme,
@@ -170,6 +172,7 @@ fun OnboardingScreen(
                                     )
                                     else -> GuideIconStep(
                                         selectedIcon = selectedIcon,
+                                        expanded = expanded,
                                         onSelectBuiltIn = { pack -> selectedIcon = AppIconSelection(pack = pack, useCustom = false) },
                                         onPickCustom = { customIconPicker.launch("image/*") },
                                     )
@@ -177,28 +180,33 @@ fun OnboardingScreen(
                             }
                         }
                         Spacer(Modifier.height(22.dp))
-                        Row(
+                        Box(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            contentAlignment = if (expanded) Alignment.CenterEnd else Alignment.Center,
                         ) {
-                            if (step > 0) {
-                                AppleSecondaryButton(
-                                    text = "上一步",
-                                    onClick = { step -= 1 },
+                            Row(
+                                modifier = if (expanded) Modifier.width(440.dp) else Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                if (step > 0) {
+                                    AppleSecondaryButton(
+                                        text = "上一步",
+                                        onClick = { step -= 1 },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                ApplePrimaryButton(
+                                    text = when {
+                                        step < 3 -> "下一步"
+                                        replay -> "保存并返回"
+                                        else -> "开始使用"
+                                    },
+                                    onClick = {
+                                        if (step < 3) step += 1 else onDone(selectedTheme, selectedIcon)
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            ApplePrimaryButton(
-                                text = when {
-                                    step < 3 -> "下一步"
-                                    replay -> "保存并返回"
-                                    else -> "开始使用"
-                                },
-                                onClick = {
-                                    if (step < 3) step += 1 else onDone(selectedTheme, selectedIcon)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
                         }
                         if (step < 3) {
                             Spacer(Modifier.height(9.dp))
@@ -322,38 +330,98 @@ private fun PlatformPreviewCard(
 }
 
 @Composable
-private fun GuidePagesStep() {
+private fun GuidePagesStep(expanded: Boolean) {
     val palette = AppleTheme.palette
     GuideHeading(
         badge = "页面导览",
         title = "五个页面，各管一件事",
         body = "点击底部导航，或左右滑动页面即可切换。当前页面会跟随选择高亮。",
     )
-    AppleCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(12.dp), shape = RoundedCornerShape(24.dp)) {
-        GuideNavPreview(selectedIndex = 0)
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        AppleCard(
+            modifier = if (expanded) Modifier.widthIn(max = 640.dp).fillMaxWidth() else Modifier.fillMaxWidth(),
+            padding = PaddingValues(12.dp),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            GuideNavPreview(selectedIndex = 0)
+        }
     }
     Spacer(Modifier.height(12.dp))
-    AppleCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 5.dp), shape = RoundedCornerShape(24.dp)) {
-        MainTab.entries.forEachIndexed { index, tab ->
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(palette.blue.copy(alpha = 0.10f)),
-                    contentAlignment = Alignment.Center,
+    if (expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MainTab.entries.chunked(2).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Image(
-                        imageVector = tab.icon,
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(palette.blue),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    BasicText(text = tab.label, style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold))
-                    BasicText(text = guideTabDescription(tab), style = AppleType.caption.copy(color = palette.secondaryLabel, lineHeight = 17.sp))
+                    row.forEach { tab ->
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            AppleCard(
+                                modifier = Modifier.fillMaxSize(),
+                                padding = PaddingValues(14.dp),
+                                shape = RoundedCornerShape(22.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(palette.blue.copy(alpha = 0.10f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Image(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            colorFilter = ColorFilter.tint(palette.blue),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        BasicText(
+                                            text = tab.label,
+                                            style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold),
+                                        )
+                                        BasicText(
+                                            text = guideTabDescription(tab),
+                                            style = AppleType.caption.copy(color = palette.secondaryLabel, lineHeight = 17.sp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (index != MainTab.entries.lastIndex) AppleHairline(Modifier.padding(start = 46.dp))
+        }
+    } else {
+        AppleCard(
+            modifier = Modifier.fillMaxWidth(),
+            padding = PaddingValues(horizontal = 16.dp, vertical = 5.dp),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            MainTab.entries.forEachIndexed { index, tab ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(palette.blue.copy(alpha = 0.10f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(palette.blue),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        BasicText(text = tab.label, style = AppleType.subheadline.copy(color = palette.label, fontWeight = FontWeight.SemiBold))
+                        BasicText(text = guideTabDescription(tab), style = AppleType.caption.copy(color = palette.secondaryLabel, lineHeight = 17.sp))
+                    }
+                }
+                if (index != MainTab.entries.lastIndex) AppleHairline(Modifier.padding(start = 46.dp))
+            }
         }
     }
 }
@@ -435,6 +503,7 @@ private fun GuideStyleStep(
 @Composable
 private fun GuideIconStep(
     selectedIcon: AppIconSelection,
+    expanded: Boolean,
     onSelectBuiltIn: (AppIconPack) -> Unit,
     onPickCustom: () -> Unit,
 ) {
@@ -462,6 +531,7 @@ private fun GuideIconStep(
                                 else -> null
                             },
                             showAddPhoto = pack == null && !selectedIcon.useCustom,
+                            large = expanded,
                             onClick = { if (pack == null) onPickCustom() else onSelectBuiltIn(pack) },
                         )
                     }
@@ -504,32 +574,34 @@ private fun GuideIconTile(
     showAddPhoto: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    large: Boolean = false,
 ) {
     val palette = AppleTheme.palette
     val shape = RoundedCornerShape(18.dp)
+    val iconSize = if (large) 68.dp else 64.dp
     Column(
         modifier = modifier
             .clip(shape)
             .background(if (selected) palette.blue.copy(alpha = 0.12f) else palette.card.copy(alpha = 0.58f))
             .border(if (selected) 1.5.dp else 0.75.dp, if (selected) palette.blue else palette.cardBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 4.dp, vertical = if (large) 11.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showAddPhoto) {
             Box(
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(palette.blue.copy(alpha = 0.10f)),
+                modifier = Modifier.size(iconSize).clip(RoundedCornerShape(16.dp)).background(palette.blue.copy(alpha = 0.10f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
                     imageVector = Icons.Rounded.AddPhotoAlternate,
                     contentDescription = "选择自定义图标",
                     colorFilter = ColorFilter.tint(palette.blue),
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(if (large) 34.dp else 28.dp),
                 )
             }
         } else {
-            DafeiyuBrandIcon(size = 64.dp, selectionOverride = selectionOverride, contentDescription = label)
+            DafeiyuBrandIcon(size = iconSize, selectionOverride = selectionOverride, contentDescription = label)
         }
         Spacer(Modifier.height(5.dp))
         BasicText(

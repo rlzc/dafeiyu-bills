@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,15 +77,33 @@ internal fun AppleBillsScreen(
         item {
             AppleScreenHeading(title = "账单")
         }
-        item {
-            AppleSegmentedControl(
-                options = listOf("全部", "OpenCode", "DeepSeek"),
-                selectedIndex = filter,
-                onSelected = { filter = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (expanded) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppleSegmentedControl(
+                        options = listOf("全部", "OpenCode", "DeepSeek"),
+                        selectedIndex = filter,
+                        onSelected = { filter = it },
+                        modifier = Modifier.width(320.dp),
+                    )
+                    AppleBalanceStrip(data = data, modifier = Modifier.weight(1f))
+                }
+            }
+        } else {
+            item {
+                AppleSegmentedControl(
+                    options = listOf("全部", "OpenCode", "DeepSeek"),
+                    selectedIndex = filter,
+                    onSelected = { filter = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item { AppleBalanceStrip(data = data) }
         }
-        item { AppleBalanceStrip(data = data) }
         if (bills.isEmpty()) {
             item {
                 AppleCard(
@@ -97,6 +117,23 @@ internal fun AppleBillsScreen(
                     )
                 }
             }
+        } else if (expanded) {
+            items(
+                items = bills.chunked(2),
+                key = { row -> row.joinToString("|") { it.id } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    row.forEach { bill ->
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            AppleBillRow(bill = bill, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         } else {
             items(bills, key = { it.id }) { bill -> AppleBillRow(bill = bill) }
         }
@@ -104,12 +141,15 @@ internal fun AppleBillsScreen(
 }
 
 @Composable
-private fun AppleBalanceStrip(data: DashboardData) {
+private fun AppleBalanceStrip(
+    data: DashboardData,
+    modifier: Modifier = Modifier,
+) {
     if (data.platformSummaries.size < 2) return
     val palette = AppleTheme.palette
     val first = data.platformSummaries[0]
     val second = data.platformSummaries[1]
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AppleMiniBalanceCard(
             title = first.title,
             amount = formatMoney(first.balanceTotal, first.currency),
@@ -154,7 +194,10 @@ private fun AppleMiniBalanceCard(
 }
 
 @Composable
-private fun AppleBillRow(bill: BillEntry) {
+private fun AppleBillRow(
+    bill: BillEntry,
+    modifier: Modifier = Modifier,
+) {
     val palette = AppleTheme.palette
     val accent = platformAccent(bill.platform, palette)
     val inflow = bill.amount.signum() > 0 && bill.kind != BillKind.ORDER && bill.kind != BillKind.INVOICE
@@ -169,7 +212,7 @@ private fun AppleBillRow(bill: BillEntry) {
         BillKind.INVOICE -> Icons.AutoMirrored.Rounded.ReceiptLong
     }
     AppleCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         padding = PaddingValues(14.dp),
         shape = RoundedCornerShape(22.dp),
     ) {

@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,6 +79,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun MiuixNewsScreen(
     data: DashboardData,
+    expanded: Boolean = false,
     scrollBehavior: ScrollBehavior,
 ) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
@@ -88,15 +91,30 @@ internal fun MiuixNewsScreen(
     val colors = MiuixTheme.colorScheme
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = if (expanded) 24.dp else 14.dp,
+            end = if (expanded) 24.dp else 14.dp,
+            top = 4.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
     ) {
         item {
-            MiuixSegmentedControl(
-                options = listOf("全部", "DeepSeek", "OpenCode"),
-                selectedIndex = filter,
-                onSelected = { filter = it },
-            )
+            if (expanded) {
+                Box(modifier = Modifier.width(360.dp)) {
+                    MiuixSegmentedControl(
+                        options = listOf("全部", "DeepSeek", "OpenCode"),
+                        selectedIndex = filter,
+                        onSelected = { filter = it },
+                    )
+                }
+            } else {
+                MiuixSegmentedControl(
+                    options = listOf("全部", "DeepSeek", "OpenCode"),
+                    selectedIndex = filter,
+                    onSelected = { filter = it },
+                )
+            }
         }
         if (entries.isEmpty()) {
             item {
@@ -133,6 +151,23 @@ internal fun MiuixNewsScreen(
                     }
                 }
             }
+        } else if (expanded) {
+            items(
+                items = entries.chunked(2),
+                key = { row -> row.joinToString("|") { it.id } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    row.forEach { entry ->
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            MiuixAnnouncementCard(entry = entry, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         } else {
             items(entries, key = { it.id }) { entry -> MiuixAnnouncementCard(entry) }
         }
@@ -140,13 +175,16 @@ internal fun MiuixNewsScreen(
 }
 
 @Composable
-private fun MiuixAnnouncementCard(entry: AnnouncementEntry) {
+private fun MiuixAnnouncementCard(
+    entry: AnnouncementEntry,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val colors = MiuixTheme.colorScheme
     val accent = miuixPlatformAccent(entry.platform, colors.primary)
     val hasUrl = !entry.url.isNullOrBlank()
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(17.dp),
         cornerRadius = 22.dp,
         onClick = { ArticleReaderActivity.open(context, entry) },
@@ -235,227 +273,357 @@ private fun MiuixAnnouncementCard(entry: AnnouncementEntry) {
 @Composable
 internal fun MiuixMeScreen(
     data: DashboardData,
+    expanded: Boolean = false,
     scrollBehavior: ScrollBehavior,
     appearanceMode: AppearanceMode,
     onThemePackChange: (ThemePack) -> Unit,
     onAppearanceModeChange: (AppearanceMode) -> Unit,
-    onManageAccounts: () -> Unit = {},
-    onBackupRestore: () -> Unit = {},
-    onOpenConsoleTools: () -> Unit = {},
-    notificationSettings: NotificationSettings = NotificationSettings(),
-    onOpenNotificationSettings: () -> Unit = {},
-    onOpenUpdate: () -> Unit = {},
-    appLockEnabled: Boolean = false,
-    onToggleAppLock: () -> Unit = {},
-    quotaShowsRemaining: Boolean = true,
-    onQuotaShowsRemainingChange: (Boolean) -> Unit = {},
-    onOpenGuide: () -> Unit = {},
-    onAppIconChange: (AppIconSelection) -> Unit = {},
+    onManageAccounts: () -> Unit,
+    onBackupRestore: () -> Unit,
+    onOpenConsoleTools: () -> Unit,
+    notificationSettings: NotificationSettings,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenUpdate: () -> Unit,
+    appLockEnabled: Boolean,
+    onToggleAppLock: () -> Unit,
+    quotaShowsRemaining: Boolean,
+    onQuotaShowsRemainingChange: (Boolean) -> Unit,
+    onOpenGuide: () -> Unit,
+    onAppIconChange: (AppIconSelection) -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     val openCodeCount = data.summary(Platform.OPENCODE).accountCount
     val deepSeekCount = data.summary(Platform.DEEPSEEK).accountCount
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = if (expanded) 24.dp else 14.dp,
+            end = if (expanded) 24.dp else 14.dp,
+            top = 4.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
     ) {
-        item {
-            MiuixCard(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(18.dp),
-                cornerRadius = 24.dp,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DafeiyuBrandIcon(size = 54.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        MiuixText(text = "大肥鱼账单", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(3.dp))
-                        MiuixText(
-                            text = if (data.isDemo) "界面预览版本 · 演示数据" else "已连接 ${data.platformSummaries.sumOf { it.accountCount }} 个账号",
-                            color = colors.onSurfaceVariantSummary,
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.secondaryContainer)
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+        if (expanded) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        MiuixText(text = "v${BuildConfig.VERSION_NAME}", color = colors.onSecondaryContainer, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        MiuixBrandCard(data = data)
+                        SmallTitle(text = "外观风格")
+                        MiuixAppearanceCard(
+                            appearanceMode = appearanceMode,
+                            onThemePackChange = onThemePackChange,
+                            onAppearanceModeChange = onAppearanceModeChange,
+                        )
+                        SmallTitle(text = "应用图标")
+                        MiuixIconLibraryCard(onAppIconChange = onAppIconChange)
                     }
-                }
-                Spacer(Modifier.height(16.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.dividerLine))
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    data.platformSummaries.forEach { summary ->
-                        Column(modifier = Modifier.weight(1f)) {
-                            MiuixText(text = summary.title, color = colors.onSurfaceVariantSummary, fontSize = 12.sp)
-                            Spacer(Modifier.height(3.dp))
-                            MiuixText(
-                                text = formatMoney(summary.balanceTotal, summary.currency),
-                                color = colors.onSurface,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        SmallTitle(text = "额度显示")
+                        MiuixQuotaDisplayCard(
+                            quotaShowsRemaining = quotaShowsRemaining,
+                            onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                        )
+                        SmallTitle(text = "账户与数据")
+                        MiuixAccountsDataGroup(
+                            openCodeCount = openCodeCount,
+                            deepSeekCount = deepSeekCount,
+                            appLockEnabled = appLockEnabled,
+                            notificationSettings = notificationSettings,
+                            onManageAccounts = onManageAccounts,
+                            onOpenConsoleTools = onOpenConsoleTools,
+                            onBackupRestore = onBackupRestore,
+                            onToggleAppLock = onToggleAppLock,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                        )
+                        SmallTitle(text = "同步与更新")
+                        MiuixSyncUpdateGroup(
+                            notificationSettings = notificationSettings,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                            onOpenUpdate = onOpenUpdate,
+                            onOpenGuide = onOpenGuide,
+                        )
                     }
                 }
             }
-        }
-        item { SmallTitle(text = "外观风格") }
-        item {
-            MiuixCard(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(16.dp),
-                cornerRadius = 22.dp,
-            ) {
-                MiuixSegmentedControl(
-                    options = listOf("iOS 风格", "Miuix 风格"),
-                    selectedIndex = ThemePack.MIUIX.ordinal,
-                    onSelected = { onThemePackChange(ThemePack.entries[it]) },
+        } else {
+            item { MiuixBrandCard(data = data) }
+            item { SmallTitle(text = "外观风格") }
+            item {
+                MiuixAppearanceCard(
+                    appearanceMode = appearanceMode,
+                    onThemePackChange = onThemePackChange,
+                    onAppearanceModeChange = onAppearanceModeChange,
                 )
-                Spacer(Modifier.height(12.dp))
-                MiuixSegmentedControl(
-                    options = AppearanceMode.entries.map { it.label },
-                    selectedIndex = appearanceMode.ordinal,
-                    onSelected = { onAppearanceModeChange(AppearanceMode.entries[it]) },
+            }
+            item { SmallTitle(text = "应用图标") }
+            item { MiuixIconLibraryCard(onAppIconChange = onAppIconChange) }
+            item { SmallTitle(text = "额度显示") }
+            item {
+                MiuixQuotaDisplayCard(
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                )
+            }
+            item { SmallTitle(text = "账户与数据") }
+            item {
+                MiuixAccountsDataGroup(
+                    openCodeCount = openCodeCount,
+                    deepSeekCount = deepSeekCount,
+                    appLockEnabled = appLockEnabled,
+                    notificationSettings = notificationSettings,
+                    onManageAccounts = onManageAccounts,
+                    onOpenConsoleTools = onOpenConsoleTools,
+                    onBackupRestore = onBackupRestore,
+                    onToggleAppLock = onToggleAppLock,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                )
+            }
+            item { SmallTitle(text = "同步与更新") }
+            item {
+                MiuixSyncUpdateGroup(
+                    notificationSettings = notificationSettings,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenUpdate = onOpenUpdate,
+                    onOpenGuide = onOpenGuide,
                 )
             }
         }
-        item { SmallTitle(text = "应用图标") }
-        item { MiuixIconLibraryCard(onAppIconChange = onAppIconChange) }
-        item { SmallTitle(text = "额度显示") }
-        item {
-            MiuixCard(
-                modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(16.dp),
-                cornerRadius = 22.dp,
-            ) {
-                MiuixSegmentedControl(
-                    options = listOf("进度条显示剩余", "进度条显示已用"),
-                    selectedIndex = if (quotaShowsRemaining) 0 else 1,
-                    onSelected = { onQuotaShowsRemainingChange(it == 0) },
-                )
-                Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun MiuixBrandCard(data: DashboardData) {
+    val colors = MiuixTheme.colorScheme
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(18.dp),
+        cornerRadius = 24.dp,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            DafeiyuBrandIcon(size = 54.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                MiuixText(text = "大肥鱼账单", color = colors.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(3.dp))
                 MiuixText(
-                    text = "进度条颜色随剩余额度由青变橙、红。",
+                    text = if (data.isDemo) "界面预览版本 · 演示数据" else "已连接 ${data.platformSummaries.sumOf { it.accountCount }} 个账号",
                     color = colors.onSurfaceVariantSummary,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
+                    fontSize = 13.sp,
                 )
             }
-        }
-        item { SmallTitle(text = "账户与数据") }
-        item {
-            MiuixSettingsGroup {
-                MiuixSettingRow(
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    title = "已添加账号",
-                    subtitle = "OpenCode " + openCodeCount + " 个 · DeepSeek " + deepSeekCount + " 个",
-                    accent = colors.primary,
-                    onClick = onManageAccounts,
-                    trailing = { MiuixSettingsStatus(text = "管理", color = colors.primary) },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.Tune,
-                    title = "控制台操作",
-                    subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
-                    accent = Color(0xFF12A8B8),
-                    onClick = onOpenConsoleTools,
-                    trailing = { MiuixSettingsStatus(text = "进入", color = Color(0xFF12A8B8)) },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.Backup,
-                    title = "加密备份与恢复",
-                    subtitle = "独立密码本地加密 · 可逐项恢复",
-                    accent = Color(0xFF7C5CFC),
-                    onClick = onBackupRestore,
-                    trailing = { MiuixSettingsStatus(text = "管理", color = Color(0xFF7C5CFC)) },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.Fingerprint,
-                    title = "应用锁",
-                    subtitle = if (appLockEnabled) {
-                        "每次离开 App 后回来需用系统身份验证解锁"
-                    } else {
-                        "使用系统指纹、面容或锁屏密码验证"
-                    },
-                    accent = colors.primary,
-                    onClick = onToggleAppLock,
-                    trailing = {
-                        MiuixSettingsStatus(
-                            text = if (appLockEnabled) "已开启" else "未开启",
-                            color = if (appLockEnabled) colors.primary else colors.onSurfaceVariantSummary,
-                        )
-                    },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.Notifications,
-                    title = "通知与后台检查",
-                    subtitle = if (notificationSettings.backgroundEnabled) {
-                        "后台检查已开启 · 每 ${miuixIntervalLabel(notificationSettings.intervalMinutes)}"
-                    } else {
-                        "低余额、低额度、登录失效等提醒"
-                    },
-                    accent = colors.error,
-                    onClick = onOpenNotificationSettings,
-                    trailing = {
-                        MiuixSettingsStatus(
-                            text = if (notificationSettings.backgroundEnabled) "已开启" else "设置",
-                            color = if (notificationSettings.backgroundEnabled) colors.primary else colors.error,
-                        )
-                    },
-                )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.secondaryContainer)
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+                MiuixText(text = "v${BuildConfig.VERSION_NAME}", color = colors.onSecondaryContainer, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        item { SmallTitle(text = "同步与更新") }
-        item {
-            MiuixSettingsGroup {
-                MiuixSettingRow(
-                    icon = Icons.Rounded.DarkMode,
-                    title = "后台刷新",
-                    subtitle = if (notificationSettings.backgroundEnabled) {
-                        "已开启 · 每 ${miuixIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
-                    } else {
-                        "未开启 · 点击前往通知与后台检查设置"
-                    },
-                    accent = colors.primary,
-                    onClick = onOpenNotificationSettings,
-                    trailing = {
-                        MiuixSettingsStatus(
-                            text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
-                            color = if (notificationSettings.backgroundEnabled) colors.primary else colors.onSurfaceVariantSummary,
-                        )
-                    },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.SystemUpdate,
-                    title = "GitHub 应用内更新",
-                    subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
-                    accent = Color(0xFF7C5CFC),
-                    onClick = onOpenUpdate,
-                    trailing = { MiuixSettingsStatus(text = "检查更新", color = Color(0xFF7C5CFC)) },
-                )
-                MiuixDivider()
-                MiuixSettingRow(
-                    icon = Icons.Rounded.Explore,
-                    title = "使用引导",
-                    subtitle = "重新查看页面、外观与图标说明",
-                    accent = colors.primary,
-                    onClick = onOpenGuide,
-                    trailing = { MiuixSettingsStatus(text = "查看", color = colors.primary) },
-                )
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.dividerLine))
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            data.platformSummaries.forEach { summary ->
+                Column(modifier = Modifier.weight(1f)) {
+                    MiuixText(text = summary.title, color = colors.onSurfaceVariantSummary, fontSize = 12.sp)
+                    Spacer(Modifier.height(3.dp))
+                    MiuixText(
+                        text = formatMoney(summary.balanceTotal, summary.currency),
+                        color = colors.onSurface,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun MiuixAppearanceCard(
+    appearanceMode: AppearanceMode,
+    onThemePackChange: (ThemePack) -> Unit,
+    onAppearanceModeChange: (AppearanceMode) -> Unit,
+) {
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        cornerRadius = 22.dp,
+    ) {
+        MiuixSegmentedControl(
+            options = listOf("iOS 风格", "Miuix 风格"),
+            selectedIndex = ThemePack.MIUIX.ordinal,
+            onSelected = { onThemePackChange(ThemePack.entries[it]) },
+        )
+        Spacer(Modifier.height(12.dp))
+        MiuixSegmentedControl(
+            options = AppearanceMode.entries.map { it.label },
+            selectedIndex = appearanceMode.ordinal,
+            onSelected = { onAppearanceModeChange(AppearanceMode.entries[it]) },
+        )
+    }
+}
+
+@Composable
+private fun MiuixQuotaDisplayCard(
+    quotaShowsRemaining: Boolean,
+    onQuotaShowsRemainingChange: (Boolean) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    MiuixCard(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(16.dp),
+        cornerRadius = 22.dp,
+    ) {
+        MiuixSegmentedControl(
+            options = listOf("进度条显示剩余", "进度条显示已用"),
+            selectedIndex = if (quotaShowsRemaining) 0 else 1,
+            onSelected = { onQuotaShowsRemainingChange(it == 0) },
+        )
+        Spacer(Modifier.height(12.dp))
+        MiuixText(
+            text = "进度条颜色随剩余额度由青变橙、红。",
+            color = colors.onSurfaceVariantSummary,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+    }
+}
+
+@Composable
+private fun MiuixAccountsDataGroup(
+    openCodeCount: Int,
+    deepSeekCount: Int,
+    appLockEnabled: Boolean,
+    notificationSettings: NotificationSettings,
+    onManageAccounts: () -> Unit,
+    onOpenConsoleTools: () -> Unit,
+    onBackupRestore: () -> Unit,
+    onToggleAppLock: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    MiuixSettingsGroup {
+        MiuixSettingRow(
+            icon = Icons.Rounded.AccountBalanceWallet,
+            title = "已添加账号",
+            subtitle = "OpenCode $openCodeCount 个 · DeepSeek $deepSeekCount 个",
+            accent = colors.primary,
+            onClick = onManageAccounts,
+            trailing = { MiuixSettingsStatus(text = "管理", color = colors.primary) },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.Tune,
+            title = "控制台操作",
+            subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
+            accent = Color(0xFF12A8B8),
+            onClick = onOpenConsoleTools,
+            trailing = { MiuixSettingsStatus(text = "进入", color = Color(0xFF12A8B8)) },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.Backup,
+            title = "加密备份与恢复",
+            subtitle = "独立密码本地加密 · 可逐项恢复",
+            accent = Color(0xFF7C5CFC),
+            onClick = onBackupRestore,
+            trailing = { MiuixSettingsStatus(text = "管理", color = Color(0xFF7C5CFC)) },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.Fingerprint,
+            title = "应用锁",
+            subtitle = if (appLockEnabled) {
+                "每次离开 App 后回来需用系统身份验证解锁"
+            } else {
+                "使用系统指纹、面容或锁屏密码验证"
+            },
+            accent = colors.primary,
+            onClick = onToggleAppLock,
+            trailing = {
+                MiuixSettingsStatus(
+                    text = if (appLockEnabled) "已开启" else "未开启",
+                    color = if (appLockEnabled) colors.primary else colors.onSurfaceVariantSummary,
+                )
+            },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.Notifications,
+            title = "通知与后台检查",
+            subtitle = if (notificationSettings.backgroundEnabled) {
+                "后台检查已开启 · 每 ${miuixIntervalLabel(notificationSettings.intervalMinutes)}"
+            } else {
+                "低余额、低额度、登录失效等提醒"
+            },
+            accent = colors.error,
+            onClick = onOpenNotificationSettings,
+            trailing = {
+                MiuixSettingsStatus(
+                    text = if (notificationSettings.backgroundEnabled) "已开启" else "设置",
+                    color = if (notificationSettings.backgroundEnabled) colors.primary else colors.error,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun MiuixSyncUpdateGroup(
+    notificationSettings: NotificationSettings,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenUpdate: () -> Unit,
+    onOpenGuide: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    MiuixSettingsGroup {
+        MiuixSettingRow(
+            icon = Icons.Rounded.DarkMode,
+            title = "后台刷新",
+            subtitle = if (notificationSettings.backgroundEnabled) {
+                "已开启 · 每 ${miuixIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
+            } else {
+                "未开启 · 点击前往通知与后台检查设置"
+            },
+            accent = colors.primary,
+            onClick = onOpenNotificationSettings,
+            trailing = {
+                MiuixSettingsStatus(
+                    text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
+                    color = if (notificationSettings.backgroundEnabled) colors.primary else colors.onSurfaceVariantSummary,
+                )
+            },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.SystemUpdate,
+            title = "GitHub 应用内更新",
+            subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
+            accent = Color(0xFF7C5CFC),
+            onClick = onOpenUpdate,
+            trailing = { MiuixSettingsStatus(text = "检查更新", color = Color(0xFF7C5CFC)) },
+        )
+        MiuixDivider()
+        MiuixSettingRow(
+            icon = Icons.Rounded.Explore,
+            title = "使用引导",
+            subtitle = "重新查看页面、外观与图标说明",
+            accent = colors.primary,
+            onClick = onOpenGuide,
+            trailing = { MiuixSettingsStatus(text = "查看", color = colors.primary) },
+        )
     }
 }
 

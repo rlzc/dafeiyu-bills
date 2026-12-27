@@ -98,158 +98,279 @@ internal fun AppleMeScreen(
         item {
             AppleScreenHeading(title = "我的")
         }
-        item { AppleBrandCard(data = data) }
-        item { AppleSectionHeader(title = "外观风格") }
-        item {
-            AppleCard(
-                modifier = Modifier.fillMaxWidth(),
-                padding = PaddingValues(16.dp),
-                shape = RoundedCornerShape(24.dp),
-            ) {
-                AppleSegmentedControl(
-                    options = listOf("iOS 风格", "Miuix 风格"),
-                    selectedIndex = ThemePack.APPLE.ordinal,
-                    onSelected = { onThemePackChange(ThemePack.entries[it]) },
+        if (expanded) {
+            item {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                AppleSegmentedControl(
-                    options = AppearanceMode.entries.map { it.label },
-                    selectedIndex = appearanceMode.ordinal,
-                    onSelected = { onAppearanceModeChange(AppearanceMode.entries[it]) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        item { AppleSectionHeader(title = "应用图标") }
-        item { AppleIconLibraryCard(onAppIconChange = onAppIconChange) }
-        item { AppleSectionHeader(title = "额度显示") }
-        item {
-            AppleCard(
-                modifier = Modifier.fillMaxWidth(),
-                padding = PaddingValues(16.dp),
-                shape = RoundedCornerShape(24.dp),
-            ) {
-                AppleSegmentedControl(
-                    options = listOf("进度条显示剩余", "进度条显示已用"),
-                    selectedIndex = if (quotaShowsRemaining) 0 else 1,
-                    onSelected = { onQuotaShowsRemainingChange(it == 0) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                BasicText(
-                    text = "进度条颜色随剩余额度由青变橙、红。",
-                    style = AppleType.caption.copy(color = palette.secondaryLabel),
-                )
-            }
-        }
-        item { AppleSectionHeader(title = "账户与数据") }
-        item {
-            AppleSettingsGroup {
-                AppleProfileRow(
-                    icon = Icons.Rounded.AccountBalanceWallet,
-                    title = "已添加账号",
-                    subtitle = "OpenCode " + openCodeCount + " 个 · DeepSeek " + deepSeekCount + " 个",
-                    iconColor = palette.blue,
-                    onClick = onManageAccounts,
-                    trailing = { AppleSettingsStatus(text = "管理", color = palette.blue) },
-                )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.Tune,
-                    title = "控制台操作",
-                    subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
-                    iconColor = palette.teal,
-                    onClick = onOpenConsoleTools,
-                    trailing = { AppleSettingsStatus(text = "进入", color = palette.teal) },
-                )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.Backup,
-                    title = "加密备份与恢复",
-                    subtitle = "独立密码本地加密 · 可逐项恢复",
-                    iconColor = palette.purple,
-                    onClick = onBackupRestore,
-                    trailing = { AppleSettingsStatus(text = "管理", color = palette.purple) },
-                )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.Fingerprint,
-                    title = "应用锁",
-                    subtitle = if (appLockEnabled) {
-                        "每次离开 App 后回来需用系统身份验证解锁"
-                    } else {
-                        "使用系统指纹、面容或锁屏密码验证"
-                    },
-                    iconColor = palette.green,
-                    onClick = onToggleAppLock,
-                    trailing = {
-                        AppleSettingsStatus(
-                            text = if (appLockEnabled) "已开启" else "未开启",
-                            color = if (appLockEnabled) palette.green else palette.secondaryLabel,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        AppleBrandCard(data = data)
+                        AppleSectionHeader(title = "外观风格")
+                        AppleAppearanceCard(
+                            appearanceMode = appearanceMode,
+                            onThemePackChange = onThemePackChange,
+                            onAppearanceModeChange = onAppearanceModeChange,
                         )
-                    },
-                )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.Notifications,
-                    title = "通知与后台检查",
-                    subtitle = if (notificationSettings.backgroundEnabled) {
-                        "后台检查已开启 · 每 ${appleIntervalLabel(notificationSettings.intervalMinutes)}"
-                    } else {
-                        "低余额、低额度、登录失效等提醒"
-                    },
-                    iconColor = palette.orange,
-                    onClick = onOpenNotificationSettings,
-                    trailing = {
-                        AppleSettingsStatus(
-                            text = if (notificationSettings.backgroundEnabled) "已开启" else "设置",
-                            color = if (notificationSettings.backgroundEnabled) palette.green else palette.orange,
+                        AppleSectionHeader(title = "应用图标")
+                        AppleIconLibraryCard(onAppIconChange = onAppIconChange)
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        AppleSectionHeader(title = "额度显示")
+                        AppleQuotaDisplayCard(
+                            quotaShowsRemaining = quotaShowsRemaining,
+                            onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
                         )
-                    },
+                        AppleSectionHeader(title = "账户与数据")
+                        AppleAccountsDataGroup(
+                            openCodeCount = openCodeCount,
+                            deepSeekCount = deepSeekCount,
+                            appLockEnabled = appLockEnabled,
+                            notificationSettings = notificationSettings,
+                            onManageAccounts = onManageAccounts,
+                            onOpenConsoleTools = onOpenConsoleTools,
+                            onBackupRestore = onBackupRestore,
+                            onToggleAppLock = onToggleAppLock,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                        )
+                        AppleSectionHeader(title = "同步与更新")
+                        AppleSyncUpdateGroup(
+                            notificationSettings = notificationSettings,
+                            onOpenNotificationSettings = onOpenNotificationSettings,
+                            onOpenUpdate = onOpenUpdate,
+                            onOpenGuide = onOpenGuide,
+                        )
+                    }
+                }
+            }
+        } else {
+            item { AppleBrandCard(data = data) }
+            item { AppleSectionHeader(title = "外观风格") }
+            item {
+                AppleAppearanceCard(
+                    appearanceMode = appearanceMode,
+                    onThemePackChange = onThemePackChange,
+                    onAppearanceModeChange = onAppearanceModeChange,
+                )
+            }
+            item { AppleSectionHeader(title = "应用图标") }
+            item { AppleIconLibraryCard(onAppIconChange = onAppIconChange) }
+            item { AppleSectionHeader(title = "额度显示") }
+            item {
+                AppleQuotaDisplayCard(
+                    quotaShowsRemaining = quotaShowsRemaining,
+                    onQuotaShowsRemainingChange = onQuotaShowsRemainingChange,
+                )
+            }
+            item { AppleSectionHeader(title = "账户与数据") }
+            item {
+                AppleAccountsDataGroup(
+                    openCodeCount = openCodeCount,
+                    deepSeekCount = deepSeekCount,
+                    appLockEnabled = appLockEnabled,
+                    notificationSettings = notificationSettings,
+                    onManageAccounts = onManageAccounts,
+                    onOpenConsoleTools = onOpenConsoleTools,
+                    onBackupRestore = onBackupRestore,
+                    onToggleAppLock = onToggleAppLock,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                )
+            }
+            item { AppleSectionHeader(title = "同步与更新") }
+            item {
+                AppleSyncUpdateGroup(
+                    notificationSettings = notificationSettings,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenUpdate = onOpenUpdate,
+                    onOpenGuide = onOpenGuide,
                 )
             }
         }
-        item { AppleSectionHeader(title = "同步与更新") }
-        item {
-            AppleSettingsGroup {
-                AppleProfileRow(
-                    icon = Icons.Rounded.DarkMode,
-                    title = "后台刷新",
-                    subtitle = if (notificationSettings.backgroundEnabled) {
-                        "已开启 · 每 ${appleIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
-                    } else {
-                        "未开启 · 点击前往通知与后台检查设置"
-                    },
-                    iconColor = palette.teal,
-                    onClick = onOpenNotificationSettings,
-                    trailing = {
-                        AppleSettingsStatus(
-                            text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
-                            color = if (notificationSettings.backgroundEnabled) palette.green else palette.secondaryLabel,
-                        )
-                    },
+    }
+}
+
+@Composable
+private fun AppleAppearanceCard(
+    appearanceMode: AppearanceMode,
+    onThemePackChange: (ThemePack) -> Unit,
+    onAppearanceModeChange: (AppearanceMode) -> Unit,
+) {
+    AppleCard(
+        modifier = Modifier.fillMaxWidth(),
+        padding = PaddingValues(16.dp),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        AppleSegmentedControl(
+            options = listOf("iOS 风格", "Miuix 风格"),
+            selectedIndex = ThemePack.APPLE.ordinal,
+            onSelected = { onThemePackChange(ThemePack.entries[it]) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        AppleSegmentedControl(
+            options = AppearanceMode.entries.map { it.label },
+            selectedIndex = appearanceMode.ordinal,
+            onSelected = { onAppearanceModeChange(AppearanceMode.entries[it]) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AppleQuotaDisplayCard(
+    quotaShowsRemaining: Boolean,
+    onQuotaShowsRemainingChange: (Boolean) -> Unit,
+) {
+    val palette = AppleTheme.palette
+    AppleCard(
+        modifier = Modifier.fillMaxWidth(),
+        padding = PaddingValues(16.dp),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        AppleSegmentedControl(
+            options = listOf("进度条显示剩余", "进度条显示已用"),
+            selectedIndex = if (quotaShowsRemaining) 0 else 1,
+            onSelected = { onQuotaShowsRemainingChange(it == 0) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        BasicText(
+            text = "进度条颜色随剩余额度由青变橙、红。",
+            style = AppleType.caption.copy(color = palette.secondaryLabel),
+        )
+    }
+}
+
+@Composable
+private fun AppleAccountsDataGroup(
+    openCodeCount: Int,
+    deepSeekCount: Int,
+    appLockEnabled: Boolean,
+    notificationSettings: NotificationSettings,
+    onManageAccounts: () -> Unit,
+    onOpenConsoleTools: () -> Unit,
+    onBackupRestore: () -> Unit,
+    onToggleAppLock: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+) {
+    val palette = AppleTheme.palette
+    AppleSettingsGroup {
+        AppleProfileRow(
+            icon = Icons.Rounded.AccountBalanceWallet,
+            title = "已添加账号",
+            subtitle = "OpenCode $openCodeCount 个 · DeepSeek $deepSeekCount 个",
+            iconColor = palette.blue,
+            onClick = onManageAccounts,
+            trailing = { AppleSettingsStatus(text = "管理", color = palette.blue) },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.Tune,
+            title = "控制台操作",
+            subtitle = "自动充值 · 支付 · 项目 · 发票 · 退款 · API Key",
+            iconColor = palette.teal,
+            onClick = onOpenConsoleTools,
+            trailing = { AppleSettingsStatus(text = "进入", color = palette.teal) },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.Backup,
+            title = "加密备份与恢复",
+            subtitle = "独立密码本地加密 · 可逐项恢复",
+            iconColor = palette.purple,
+            onClick = onBackupRestore,
+            trailing = { AppleSettingsStatus(text = "管理", color = palette.purple) },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.Fingerprint,
+            title = "应用锁",
+            subtitle = if (appLockEnabled) {
+                "每次离开 App 后回来需用系统身份验证解锁"
+            } else {
+                "使用系统指纹、面容或锁屏密码验证"
+            },
+            iconColor = palette.green,
+            onClick = onToggleAppLock,
+            trailing = {
+                AppleSettingsStatus(
+                    text = if (appLockEnabled) "已开启" else "未开启",
+                    color = if (appLockEnabled) palette.green else palette.secondaryLabel,
                 )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.SystemUpdate,
-                    title = "GitHub 应用内更新",
-                    subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
-                    iconColor = palette.blue,
-                    onClick = onOpenUpdate,
-                    trailing = { AppleSettingsStatus(text = "检查更新", color = palette.blue) },
+            },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.Notifications,
+            title = "通知与后台检查",
+            subtitle = if (notificationSettings.backgroundEnabled) {
+                "后台检查已开启 · 每 ${appleIntervalLabel(notificationSettings.intervalMinutes)}"
+            } else {
+                "低余额、低额度、登录失效等提醒"
+            },
+            iconColor = palette.orange,
+            onClick = onOpenNotificationSettings,
+            trailing = {
+                AppleSettingsStatus(
+                    text = if (notificationSettings.backgroundEnabled) "已开启" else "设置",
+                    color = if (notificationSettings.backgroundEnabled) palette.green else palette.orange,
                 )
-                AppleHairline(Modifier.padding(start = 50.dp))
-                AppleProfileRow(
-                    icon = Icons.Rounded.Explore,
-                    title = "使用引导",
-                    subtitle = "重新查看页面、外观与图标说明",
-                    iconColor = palette.teal,
-                    onClick = onOpenGuide,
-                    trailing = { AppleSettingsStatus(text = "查看", color = palette.teal) },
+            },
+        )
+    }
+}
+
+@Composable
+private fun AppleSyncUpdateGroup(
+    notificationSettings: NotificationSettings,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenUpdate: () -> Unit,
+    onOpenGuide: () -> Unit,
+) {
+    val palette = AppleTheme.palette
+    AppleSettingsGroup {
+        AppleProfileRow(
+            icon = Icons.Rounded.DarkMode,
+            title = "后台刷新",
+            subtitle = if (notificationSettings.backgroundEnabled) {
+                "已开启 · 每 ${appleIntervalLabel(notificationSettings.intervalMinutes)} 检查一次"
+            } else {
+                "未开启 · 点击前往通知与后台检查设置"
+            },
+            iconColor = palette.teal,
+            onClick = onOpenNotificationSettings,
+            trailing = {
+                AppleSettingsStatus(
+                    text = if (notificationSettings.backgroundEnabled) "已开启" else "未开启",
+                    color = if (notificationSettings.backgroundEnabled) palette.green else palette.secondaryLabel,
                 )
-            }
-        }
+            },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.SystemUpdate,
+            title = "GitHub 应用内更新",
+            subtitle = "当前版本 v${BuildConfig.VERSION_NAME}",
+            iconColor = palette.blue,
+            onClick = onOpenUpdate,
+            trailing = { AppleSettingsStatus(text = "检查更新", color = palette.blue) },
+        )
+        AppleHairline(Modifier.padding(start = 50.dp))
+        AppleProfileRow(
+            icon = Icons.Rounded.Explore,
+            title = "使用引导",
+            subtitle = "重新查看页面、外观与图标说明",
+            iconColor = palette.teal,
+            onClick = onOpenGuide,
+            trailing = { AppleSettingsStatus(text = "查看", color = palette.teal) },
+        )
     }
 }
 

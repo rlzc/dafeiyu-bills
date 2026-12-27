@@ -17,4 +17,13 @@ class AppIconsTest {
         assertNull(AppIconPack.fromKey("unknown-icon"))
         assertNull(AppIconPack.fromKey(null))
     }
+
+    @Test
+    fun builtInIconCatalogHasFifteenUniquePacks() {
+        val packs = AppIconPack.entries
+        assertEquals(15, packs.size)
+        assertEquals(packs.size, packs.map { it.storageKey }.toSet().size)
+        assertEquals(packs.size, packs.map { it.aliasName }.toSet().size)
+        assertEquals(packs.size, packs.map { it.drawableRes }.toSet().size)
+    }
 }

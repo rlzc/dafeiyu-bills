@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,6 +82,7 @@ import java.util.Locale
 @Composable
 internal fun MiuixUsageScreen(
     data: DashboardData,
+    expanded: Boolean = false,
     scrollBehavior: ScrollBehavior,
 ) {
     var selectedPlatform by rememberSaveable { mutableIntStateOf(0) }
@@ -89,18 +92,36 @@ internal fun MiuixUsageScreen(
     val usage = data.usage(platform)
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = if (expanded) 24.dp else 14.dp,
+            end = if (expanded) 24.dp else 14.dp,
+            top = 4.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
     ) {
         item {
-            MiuixSegmentedControl(
-                options = listOf("OpenCode", "DeepSeek"),
-                selectedIndex = selectedPlatform,
-                onSelected = {
-                    selectedPlatform = it
-                    selectedMetric = 0
-                },
-            )
+            if (expanded) {
+                Box(modifier = Modifier.width(360.dp)) {
+                    MiuixSegmentedControl(
+                        options = listOf("OpenCode", "DeepSeek"),
+                        selectedIndex = selectedPlatform,
+                        onSelected = {
+                            selectedPlatform = it
+                            selectedMetric = 0
+                        },
+                    )
+                }
+            } else {
+                MiuixSegmentedControl(
+                    options = listOf("OpenCode", "DeepSeek"),
+                    selectedIndex = selectedPlatform,
+                    onSelected = {
+                        selectedPlatform = it
+                        selectedMetric = 0
+                    },
+                )
+            }
         }
         if (usage == null) {
             if (platform == Platform.OPENCODE) {
@@ -116,6 +137,70 @@ internal fun MiuixUsageScreen(
                         title = "DeepSeek 用量尚未同步",
                         message = "点击右上角刷新重试；仍为空请重新登录。",
                     )
+                }
+            }
+            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                item {
+                    MiuixGoModelsEntryCard(
+                        goModels = data.goModels,
+                        plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                        onClick = { showGoModels = true },
+                    )
+                }
+            }
+        } else if (expanded) {
+            val hasBreakdown = usage.models.any { it.totalTokens > 0L }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (hasBreakdown) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            MiuixUsageSummaryCard(
+                                usage = usage,
+                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                            )
+                            MiuixTokenBreakdownCard(
+                                usage = usage,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                    } else {
+                        MiuixUsageSummaryCard(usage = usage)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            MiuixUsageTrendCard(
+                                usage = usage,
+                                metricIndex = selectedMetric,
+                                onMetricChange = { selectedMetric = it },
+                            )
+                            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                                MiuixGoModelsEntryCard(
+                                    goModels = data.goModels,
+                                    plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                                    onClick = { showGoModels = true },
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            MiuixModelUsageCard(usage)
+                            if (usage.tools.isNotEmpty()) {
+                                MiuixToolUsageCard(usage)
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -134,14 +219,14 @@ internal fun MiuixUsageScreen(
             if (usage.tools.isNotEmpty()) {
                 item { MiuixToolUsageCard(usage) }
             }
-        }
-        if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
-            item {
-                MiuixGoModelsEntryCard(
-                    goModels = data.goModels,
-                    plan = goPlanFor(data.summary(Platform.OPENCODE)),
-                    onClick = { showGoModels = true },
-                )
+            if (platform == Platform.OPENCODE && data.goModels.isNotEmpty()) {
+                item {
+                    MiuixGoModelsEntryCard(
+                        goModels = data.goModels,
+                        plan = goPlanFor(data.summary(Platform.OPENCODE)),
+                        onClick = { showGoModels = true },
+                    )
+                }
             }
         }
     }
@@ -165,11 +250,14 @@ private val MiuiTokenOrange = Color(0xFFF08A16)
 private val MiuiTokenPurple = Color(0xFF8C5CD9)
 
 @Composable
-private fun MiuixUsageSummaryCard(usage: PlatformUsage) {
+private fun MiuixUsageSummaryCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+) {
     val colors = MiuixTheme.colorScheme
     val accent = miuixPlatformAccent(usage.platform, colors.primary)
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(18.dp),
         cornerRadius = 24.dp,
     ) {
@@ -281,7 +369,10 @@ private data class MiuiTokenSegment(
 )
 
 @Composable
-private fun MiuixTokenBreakdownCard(usage: PlatformUsage) {
+private fun MiuixTokenBreakdownCard(
+    usage: PlatformUsage,
+    modifier: Modifier = Modifier,
+) {
     val colors = MiuixTheme.colorScheme
     val input = usage.models.sumOf { it.inputTokens }
     val output = usage.models.sumOf { it.outputTokens }
@@ -304,7 +395,7 @@ private fun MiuixTokenBreakdownCard(usage: PlatformUsage) {
         )
     }.filter { it.value > 0L }
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(18.dp),
         cornerRadius = 24.dp,
     ) {
@@ -748,6 +839,7 @@ private fun miuixShortDate(value: String): String {
 @Composable
 internal fun MiuixBillsScreen(
     data: DashboardData,
+    expanded: Boolean = false,
     scrollBehavior: ScrollBehavior,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -759,41 +851,40 @@ internal fun MiuixBillsScreen(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = if (expanded) 24.dp else 14.dp,
+            end = if (expanded) 24.dp else 14.dp,
+            top = 4.dp,
+            bottom = 28.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 16.dp else 12.dp),
     ) {
-        item {
-            MiuixSegmentedControl(
-                options = listOf("全部", "OpenCode", "DeepSeek"),
-                selectedIndex = filter,
-                onSelected = { filter = it },
-            )
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                data.platformSummaries.forEach { summary ->
-                    MiuixCard(
-                        modifier = Modifier.weight(1f),
-                        insideMargin = PaddingValues(14.dp),
-                        cornerRadius = 20.dp,
-                    ) {
-                        MiuixText(
-                            text = summary.title,
-                            color = colors.onSurfaceVariantSummary,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.height(5.dp))
-                        MiuixText(
-                            text = formatMoney(summary.balanceTotal, summary.currency),
-                            color = colors.onSurface,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+        if (expanded) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.width(320.dp)) {
+                        MiuixSegmentedControl(
+                            options = listOf("全部", "OpenCode", "DeepSeek"),
+                            selectedIndex = filter,
+                            onSelected = { filter = it },
                         )
                     }
+                    MiuixBalanceSummaryRow(data = data, modifier = Modifier.weight(1f))
                 }
             }
+        } else {
+            item {
+                MiuixSegmentedControl(
+                    options = listOf("全部", "OpenCode", "DeepSeek"),
+                    selectedIndex = filter,
+                    onSelected = { filter = it },
+                )
+            }
+            item { MiuixBalanceSummaryRow(data = data) }
         }
         if (bills.isEmpty()) {
             item {
@@ -810,6 +901,23 @@ internal fun MiuixBillsScreen(
                     )
                 }
             }
+        } else if (expanded) {
+            items(
+                items = bills.chunked(2),
+                key = { row -> row.joinToString("|") { it.id } },
+            ) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    row.forEach { bill ->
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            MiuixBillCard(bill = bill, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         } else {
             items(bills, key = { it.id }) { bill -> MiuixBillCard(bill = bill) }
         }
@@ -817,7 +925,42 @@ internal fun MiuixBillsScreen(
 }
 
 @Composable
-private fun MiuixBillCard(bill: BillEntry) {
+private fun MiuixBalanceSummaryRow(
+    data: DashboardData,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        data.platformSummaries.forEach { summary ->
+            MiuixCard(
+                modifier = Modifier.weight(1f),
+                insideMargin = PaddingValues(14.dp),
+                cornerRadius = 20.dp,
+            ) {
+                MiuixText(
+                    text = summary.title,
+                    color = colors.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(5.dp))
+                MiuixText(
+                    text = formatMoney(summary.balanceTotal, summary.currency),
+                    color = colors.onSurface,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiuixBillCard(
+    bill: BillEntry,
+    modifier: Modifier = Modifier,
+) {
     val colors = MiuixTheme.colorScheme
     val accent = miuixPlatformAccent(bill.platform, colors.primary)
     val inflow = bill.amount.signum() > 0 && bill.kind != BillKind.ORDER && bill.kind != BillKind.INVOICE
@@ -831,7 +974,7 @@ private fun MiuixBillCard(bill: BillEntry) {
         BillKind.INVOICE -> Icons.AutoMirrored.Rounded.ReceiptLong
     }
     MiuixCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         insideMargin = PaddingValues(14.dp),
         cornerRadius = 20.dp,
     ) {

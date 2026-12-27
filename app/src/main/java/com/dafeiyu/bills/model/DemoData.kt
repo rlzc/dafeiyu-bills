@@ -1,8 +1,234 @@
 package com.dafeiyu.bills.model
 
 import java.math.BigDecimal
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 object DemoData {
+
+    private fun demoDaily(
+        costs: List<String>,
+        tokens: List<Long>,
+        requests: List<Long>,
+    ): List<DailyUsagePoint> {
+        val formatter = SimpleDateFormat("MM-dd", Locale.US)
+        val today = Calendar.getInstance()
+        return (29 downTo 0).map { offset ->
+            val day = today.clone() as Calendar
+            day.add(Calendar.DAY_OF_YEAR, -offset)
+            val index = (29 - offset) % costs.size
+            DailyUsagePoint(
+                date = formatter.format(day.time),
+                cost = BigDecimal(costs[index]),
+                tokens = tokens[index],
+                requests = requests[index],
+            )
+        }
+    }
+
+    private val openCodeDaily = demoDaily(
+        costs = listOf("0.63", "0.84", "0.48", "0.96", "0.72", "0.41", "0.76"),
+        tokens = listOf(190_000_000L, 245_000_000L, 150_000_000L, 310_000_000L, 210_000_000L, 120_000_000L, 220_000_000L),
+        requests = listOf(480L, 620L, 390L, 700L, 510L, 330L, 520L),
+    )
+
+    private val deepSeekDaily = demoDaily(
+        costs = listOf("2.10", "3.40", "1.80", "4.20", "2.90", "1.20", "3.10"),
+        tokens = listOf(16_000_000L, 22_000_000L, 13_000_000L, 28_000_000L, 19_000_000L, 11_000_000L, 20_000_000L),
+        requests = listOf(130L, 180L, 110L, 220L, 160L, 95L, 170L),
+    )
+
+    private val demoUsage = listOf(
+        PlatformUsage(
+            platform = Platform.OPENCODE,
+            currency = Currency.USD,
+            totalCost = openCodeDaily.fold(BigDecimal.ZERO) { acc, point -> acc + point.cost },
+            totalRequests = openCodeDaily.sumOf { it.requests },
+            totalTokens = openCodeDaily.sumOf { it.tokens },
+            previousCost = BigDecimal("18.90"),
+            changePercent = 9.4f,
+            topModel = "claude-sonnet-4-5",
+            daily = openCodeDaily,
+            models = listOf(
+                ModelUsageStat(
+                    provider = "anthropic",
+                    model = "claude-sonnet-4-5",
+                    requests = 6_500L,
+                    totalTokens = 3_100_000_000L,
+                    inputTokens = 1_700_000_000L,
+                    outputTokens = 450_000_000L,
+                    cacheReadTokens = 800_000_000L,
+                    cacheWriteTokens = 150_000_000L,
+                    cost = BigDecimal("8.72"),
+                ),
+                ModelUsageStat(
+                    provider = "openai",
+                    model = "gpt-5.2-codex",
+                    requests = 4_800L,
+                    totalTokens = 2_050_000_000L,
+                    inputTokens = 1_100_000_000L,
+                    outputTokens = 300_000_000L,
+                    cacheReadTokens = 550_000_000L,
+                    cacheWriteTokens = 100_000_000L,
+                    cost = BigDecimal("7.05"),
+                ),
+                ModelUsageStat(
+                    provider = "google",
+                    model = "gemini-3-pro",
+                    requests = 4_000L,
+                    totalTokens = 1_065_000_000L,
+                    inputTokens = 650_000_000L,
+                    outputTokens = 180_000_000L,
+                    cacheReadTokens = 200_000_000L,
+                    cacheWriteTokens = 35_000_000L,
+                    cost = BigDecimal("4.90"),
+                ),
+            ),
+            rangeLabel = "近 30 天",
+        ),
+        PlatformUsage(
+            platform = Platform.DEEPSEEK,
+            currency = Currency.CNY,
+            totalCost = deepSeekDaily.fold(BigDecimal.ZERO) { acc, point -> acc + point.cost },
+            totalRequests = deepSeekDaily.sumOf { it.requests },
+            totalTokens = deepSeekDaily.sumOf { it.tokens },
+            previousCost = BigDecimal("71.80"),
+            changePercent = 11.8f,
+            topModel = "deepseek-chat",
+            daily = deepSeekDaily,
+            models = listOf(
+                ModelUsageStat(
+                    provider = "deepseek",
+                    model = "deepseek-chat",
+                    requests = 2_800L,
+                    totalTokens = 310_000_000L,
+                    inputTokens = 230_000_000L,
+                    outputTokens = 40_000_000L,
+                    cacheReadTokens = 40_000_000L,
+                    cost = BigDecimal("43.18"),
+                ),
+                ModelUsageStat(
+                    provider = "deepseek",
+                    model = "deepseek-reasoner",
+                    requests = 1_770L,
+                    totalTokens = 244_000_000L,
+                    inputTokens = 170_000_000L,
+                    outputTokens = 30_000_000L,
+                    cacheReadTokens = 44_000_000L,
+                    cost = BigDecimal("37.12"),
+                ),
+            ),
+            rangeLabel = "近 30 天",
+            tools = listOf(
+                ToolUsageStat(name = "tool-search", calls = 124L, cost = BigDecimal("2.84")),
+                ToolUsageStat(name = "tool-fetch", calls = 38L, cost = BigDecimal("0.72")),
+            ),
+            toolCalls = 162L,
+            toolCost = BigDecimal("3.56"),
+        ),
+    )
+
+    private val demoGoModels = listOf(
+        GoModelInfo(
+            id = "demo-claude-sonnet",
+            name = "Claude Sonnet 4.5",
+            provider = "anthropic",
+            type = "chat",
+            contextWindow = 200_000L,
+            maxOutput = 64_000L,
+            inputPrice = BigDecimal("3.00"),
+            outputPrice = BigDecimal("15.00"),
+            cacheReadPrice = BigDecimal("0.30"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("40"), "go-plus" to BigDecimal("120"), "go-teams" to BigDecimal("200")),
+            featured = true,
+        ),
+        GoModelInfo(
+            id = "demo-gpt-codex",
+            name = "GPT-5.2 Codex",
+            provider = "openai",
+            type = "chat",
+            contextWindow = 400_000L,
+            maxOutput = 128_000L,
+            inputPrice = BigDecimal("2.50"),
+            outputPrice = BigDecimal("12.00"),
+            cacheReadPrice = BigDecimal("0.25"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("30"), "go-plus" to BigDecimal("100"), "go-teams" to BigDecimal("180")),
+            featured = true,
+        ),
+        GoModelInfo(
+            id = "demo-gemini-pro",
+            name = "Gemini 3 Pro",
+            provider = "google",
+            type = "chat",
+            contextWindow = 1_000_000L,
+            maxOutput = 64_000L,
+            inputPrice = BigDecimal("2.00"),
+            outputPrice = BigDecimal("12.00"),
+            cacheReadPrice = BigDecimal("0.20"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("25"), "go-plus" to BigDecimal("80"), "go-teams" to BigDecimal("150")),
+            featured = true,
+        ),
+        GoModelInfo(
+            id = "demo-deepseek-chat",
+            name = "DeepSeek Chat",
+            provider = "deepseek",
+            type = "chat",
+            contextWindow = 128_000L,
+            maxOutput = 32_000L,
+            inputPrice = BigDecimal("0.28"),
+            outputPrice = BigDecimal("0.42"),
+            cacheReadPrice = BigDecimal("0.028"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("20"), "go-plus" to BigDecimal("60"), "go-teams" to BigDecimal("120")),
+            featured = true,
+        ),
+        GoModelInfo(
+            id = "demo-qwen-coder",
+            name = "Qwen3 Coder",
+            provider = "alibaba",
+            type = "chat",
+            contextWindow = 262_144L,
+            maxOutput = 64_000L,
+            inputPrice = BigDecimal("0.30"),
+            outputPrice = BigDecimal("1.20"),
+            cacheReadPrice = BigDecimal("0.03"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("15"), "go-plus" to BigDecimal("50"), "go-teams" to BigDecimal("90")),
+        ),
+        GoModelInfo(
+            id = "demo-kimi",
+            name = "Kimi K2.5",
+            provider = "moonshotai",
+            type = "chat",
+            contextWindow = 262_144L,
+            maxOutput = 64_000L,
+            inputPrice = BigDecimal("0.60"),
+            outputPrice = BigDecimal("2.50"),
+            cacheReadPrice = BigDecimal("0.06"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("12"), "go-plus" to BigDecimal("40"), "go-teams" to BigDecimal("80")),
+        ),
+        GoModelInfo(
+            id = "demo-glm",
+            name = "GLM-5",
+            provider = "zai",
+            type = "chat",
+            contextWindow = 200_000L,
+            maxOutput = 32_000L,
+            inputPrice = BigDecimal("0.50"),
+            outputPrice = BigDecimal("2.00"),
+            monthlyUsageUsd = mapOf("go" to BigDecimal("10"), "go-plus" to BigDecimal("35"), "go-teams" to BigDecimal("70")),
+        ),
+        GoModelInfo(
+            id = "demo-embedding",
+            name = "Text Embedding 3",
+            provider = "openai",
+            type = "embedding",
+            contextWindow = 8_192L,
+            inputPrice = BigDecimal.ZERO,
+            free = true,
+            monthlyUsageUsd = mapOf("go" to BigDecimal("0"), "go-plus" to BigDecimal("0"), "go-teams" to BigDecimal("0")),
+        ),
+    )
+
     private val openCodeAccounts = listOf(
         AccountOverview(
             id = "oc-personal",
@@ -201,5 +427,7 @@ object DemoData {
         ),
         lastUpdatedLabel = "刚刚更新",
         isDemo = true,
+        platformUsage = demoUsage,
+        goModels = demoGoModels,
     )
 }

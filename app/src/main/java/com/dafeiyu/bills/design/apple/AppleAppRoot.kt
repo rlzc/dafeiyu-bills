@@ -109,7 +109,7 @@ fun AppleAppRoot(
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize().background(palette.background),
         ) {
-            val expanded = maxWidth >= 760.dp
+            val expanded = maxWidth >= 840.dp
             val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             var refreshing by remember { mutableStateOf(false) }
@@ -281,7 +281,7 @@ private fun AppleTabContent(
     ) {
         AnimatedContent(
             targetState = selectedTab,
-            modifier = Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth(),
+            modifier = Modifier.fillMaxHeight().widthIn(max = if (expanded) 1160.dp else 760.dp).fillMaxWidth(),
             transitionSpec = {
                 val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
                 (slideInHorizontally(animationSpec = tween(260)) { width -> direction * width / 4 } + fadeIn(tween(200))) togetherWith
