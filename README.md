@@ -16,12 +16,13 @@ Android 个人工具：在手机 / 平板上查看和管理 **OpenCode Go** 与 
 - **ColorOS 流体云即时提醒**：提醒触发时先弹悬浮横幅，再收进流体云胶囊，约 1 分钟后自动消失，不常驻。
 - **账号与安全**：OpenCode（GitHub 授权）与 DeepSeek（手机号验证码）登录；应用锁（系统生物识别）；加密备份与恢复（PBKDF2 + AES-256-GCM）。
 - **自适应**：手机 / 平板 / 折叠屏，适配不同 DPI 与底部手势横条。
-- **GitHub 应用内更新**：直接检查本仓库的 GitHub Releases，在应用内下载并安装新版 APK。
+- **GitHub 应用内更新**：优先读取 Release 资产 `latest.json`，不占用 GitHub API 配额；校验长度、SHA-256、包名与 versionCode 后在应用内下载并安装新版 APK。
 
 ## 下载与更新
 
 - 前往 Releases 页面下载最新 APK；Release 资源文件名格式为 `dafeiyu-bills-v<版本号>.apk`。
 - 安装后在「我的 → GitHub 应用内更新」可检查、下载并安装新版（公开仓库，无需 Token）。
+- v0.5.1 起优先读取随 Release 发布的 `latest.json` 并验证 SHA-256；只有清单缺失时才回退 GitHub REST API，避免共享网络出口触发未认证 API 限流。
 
 ## 构建
 

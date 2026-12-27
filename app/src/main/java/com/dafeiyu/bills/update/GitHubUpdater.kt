@@ -15,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -34,6 +35,7 @@ data class UpdateRelease(
     val assetName: String?,
     val assetUrl: String?,
     val assetSize: Long,
+    val assetSha256: String? = null,
 ) {
     fun isNewerThan(currentVersionName: String): Boolean =
         GitHubUpdater.compareVersionNames(versionName, currentVersionName) > 0
@@ -41,7 +43,9 @@ data class UpdateRelease(
 
 /**
  * GitHub Releases 应用内更新：检查最新 Release、下载 APK（带进度）、校验后交给系统安装。
- * 公开仓库无需任何令牌；无第三方依赖，直接走 GitHub REST API 与 HTTPS 下载。
+ *
+ * 优先读取随 Release 发布的 `latest.json` 资产，不占用 GitHub REST API 配额；
+ * 清单缺失时才回退到公开 API。仓库与更新清单公开，客户端不内置任何令牌。
  */
 object GitHubUpdater {
     const val OWNER = "rlzc"
@@ -49,6 +53,7 @@ object GitHubUpdater {
     const val REPO_FULL_NAME = "$OWNER/$REPO"
     const val RELEASES_PAGE_URL = "https://github.com/$OWNER/$REPO/releases"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
+    private const val UPDATE_MANIFEST_URL = "https://github.com/$OWNER/$REPO/releases/latest/download/latest.json"
 
     fun installedVersion(context: Context): InstalledAppVersion {
         val pm = context.packageManager
@@ -72,25 +77,45 @@ object GitHubUpdater {
 
     suspend fun fetchLatestRelease(): Result<UpdateRelease> = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = openConnection(LATEST_RELEASE_API, accept = "application/vnd.github+json")
-            try {
-                val code = conn.responseCode
-                if (code == 404) throw IllegalStateException("仓库还没有发布任何 Release")
-                if (code == 403 || code == 429) {
-                    val remaining = conn.getHeaderField("X-RateLimit-Remaining")
-                    val message = if (remaining == "0") {
-                        "GitHub API 请求太频繁，请稍后再试"
-                    } else {
-                        "GitHub 拒绝了请求（HTTP $code）"
-                    }
-                    throw IllegalStateException(message)
+            val manifest = runCatching { fetchManifestRelease() }
+            if (manifest.isSuccess) return@runCatching manifest.getOrThrow()
+            // 旧 Release 尚未附带 latest.json 时兼容回退；若 API 也限流则把真实错误交给界面。
+            fetchApiRelease()
+        }
+    }
+
+    private fun fetchManifestRelease(): UpdateRelease {
+        val conn = openConnection(UPDATE_MANIFEST_URL, accept = "application/json")
+        try {
+            val code = conn.responseCode
+            if (code != 200) throw IllegalStateException("更新清单不可用（HTTP $code）")
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (body.isBlank()) throw IllegalStateException("更新清单为空")
+            return parseUpdateManifest(JSONObject(body))
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchApiRelease(): UpdateRelease {
+        val conn = openConnection(LATEST_RELEASE_API, accept = "application/vnd.github+json")
+        try {
+            val code = conn.responseCode
+            if (code == 404) throw IllegalStateException("仓库还没有发布任何 Release")
+            if (code == 403 || code == 429) {
+                val remaining = conn.getHeaderField("X-RateLimit-Remaining")
+                val message = if (remaining == "0") {
+                    "GitHub API 请求太频繁，请稍后再试"
+                } else {
+                    "GitHub 拒绝了请求（HTTP $code）"
                 }
-                if (code != 200) throw IllegalStateException("检查更新失败：GitHub 返回 HTTP $code")
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                parseRelease(JSONObject(body))
-            } finally {
-                conn.disconnect()
+                throw IllegalStateException(message)
             }
+            if (code != 200) throw IllegalStateException("检查更新失败：GitHub 返回 HTTP $code")
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return parseRelease(JSONObject(body))
+        } finally {
+            conn.disconnect()
         }
     }
 
@@ -111,6 +136,8 @@ object GitHubUpdater {
             if (part.exists()) part.delete()
 
             onProgress(0)
+            val expectedSha = release.assetSha256
+            val digest = expectedSha?.let { MessageDigest.getInstance("SHA-256") }
             val conn = openConnection(url, accept = "application/octet-stream")
             try {
                 val code = conn.responseCode
@@ -125,6 +152,7 @@ object GitHubUpdater {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
+                            digest?.update(buffer, 0, read)
                             downloaded += read
                             if (total > 0) {
                                 val percent = ((downloaded * 100) / total).toInt().coerceIn(0, 99)
@@ -141,6 +169,14 @@ object GitHubUpdater {
                 if (release.assetSize > 0 && downloaded != release.assetSize) {
                     throw IllegalStateException("下载不完整（$downloaded / ${release.assetSize} 字节）")
                 }
+                if (expectedSha != null) {
+                    val actual = digest!!.digest().joinToString("") { byte ->
+                        (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
+                    }
+                    if (!actual.equals(expectedSha, ignoreCase = true)) {
+                        throw IllegalStateException("安装包 SHA-256 校验失败")
+                    }
+                }
                 verifyDownloadedApk(context, part)
                 if (!part.renameTo(target)) {
                     part.copyTo(target, overwrite = true)
@@ -148,6 +184,10 @@ object GitHubUpdater {
                 }
                 onProgress(100)
                 target
+            } catch (error: Throwable) {
+                part.delete()
+                if (target.exists()) target.delete()
+                throw error
             } finally {
                 conn.disconnect()
             }
@@ -186,7 +226,11 @@ object GitHubUpdater {
         ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            // 部分定制系统没有该设置页；安装时由系统安装器继续提示。
+        }
     }
 
     fun launchInstaller(context: Context, apk: File): Result<Unit> = runCatching {
@@ -202,7 +246,34 @@ object GitHubUpdater {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_PAGE_URL)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            // 没有浏览器时忽略；页面内仍保留版本与更新说明。
+        }
+    }
+
+    internal fun parseUpdateManifest(json: JSONObject): UpdateRelease {
+        val schema = json.optInt("schema", 0)
+        if (schema != 1) throw IllegalStateException("不支持的更新清单版本（$schema）")
+        val tag = json.optString("tagName").trim()
+        val version = json.optString("versionName").trim().ifBlank { tag.trimStart('v', 'V') }
+        if (version.isBlank()) throw IllegalStateException("更新清单缺少版本号")
+        val apk = json.optJSONObject("apk") ?: throw IllegalStateException("更新清单缺少安装包信息")
+        val assetUrl = apk.optString("url").trim()
+        if (assetUrl.isBlank()) throw IllegalStateException("更新清单缺少安装包地址")
+        return UpdateRelease(
+            tagName = tag.ifBlank { "v$version" },
+            versionName = version,
+            title = json.optString("title").trim().ifBlank { "v$version" },
+            notes = cleanReleaseNotes(json.optString("notes"), version),
+            publishedAtLabel = formatPublishedAt(json.optString("publishedAt")),
+            htmlUrl = json.optString("htmlUrl").trim().ifBlank { RELEASES_PAGE_URL },
+            assetName = apk.optString("name").trim().ifBlank { null },
+            assetUrl = assetUrl,
+            assetSize = apk.optLong("size", 0L).coerceAtLeast(0L),
+            assetSha256 = normalizeSha256(apk.optString("sha256")),
+        )
     }
 
     internal fun parseRelease(json: JSONObject): UpdateRelease {
@@ -219,15 +290,18 @@ object GitHubUpdater {
         var assetName: String? = null
         var assetUrl: String? = null
         var assetSize = 0L
+        var assetSha256: String? = null
         if (assets != null) {
             val candidates = (0 until assets.length()).mapNotNull { assets.optJSONObject(it) }
                 .filter { it.optString("name").endsWith(".apk", ignoreCase = true) }
-            val chosen = candidates.firstOrNull { it.optString("name").contains("dafeiyu", ignoreCase = true) }
-                ?: candidates.firstOrNull()
+            val chosen = candidates.firstOrNull {
+                it.optString("name").contains("dafeiyu", ignoreCase = true)
+            } ?: candidates.firstOrNull()
             if (chosen != null) {
                 assetName = chosen.optString("name").ifBlank { null }
                 assetUrl = chosen.optString("browser_download_url").ifBlank { null }
                 assetSize = chosen.optLong("size", 0L)
+                assetSha256 = runCatching { normalizeSha256(chosen.optString("digest")) }.getOrNull()
             }
         }
         return UpdateRelease(
@@ -240,11 +314,23 @@ object GitHubUpdater {
             assetName = assetName,
             assetUrl = assetUrl,
             assetSize = assetSize,
+            assetSha256 = assetSha256,
         )
     }
 
-    /** 把 GitHub Release 的 Markdown 正文整理成适合 App 内直接阅读的纯文本。 */
-    private fun cleanReleaseNotes(raw: String, version: String): String {
+    internal fun normalizeSha256(raw: String?): String? {
+        var value = raw?.trim().orEmpty()
+        if (value.startsWith("sha256:", ignoreCase = true)) value = value.substring(7)
+        value = value.lowercase(Locale.ROOT)
+        if (value.isBlank()) return null
+        if (value.length != 64 || value.any { it !in '0'..'9' && it !in 'a'..'f' }) {
+            throw IllegalStateException("SHA-256 校验值无效")
+        }
+        return value
+    }
+
+    /** 把 Release 的 Markdown 正文整理为可直接阅读的纯文本。 */
+    internal fun cleanReleaseNotes(raw: String, version: String): String {
         val lines = raw.lines().mapNotNull { line ->
             var text = line.trimEnd()
             text = text.replace("**", "").replace("__", "").replace("`", "")

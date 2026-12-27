@@ -361,7 +361,7 @@ private fun AppleUpdateScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     BasicText(
-                        text = "从 GitHub Releases 检查 ${GitHubUpdater.REPO_FULL_NAME} 的最新版本。",
+                        text = "通过 GitHub Release 更新清单检查 ${GitHubUpdater.REPO_FULL_NAME} 的最新版本。",
                         style = AppleType.footnote.copy(color = palette.secondaryLabel),
                     )
                     Spacer(Modifier.height(13.dp))
@@ -500,7 +500,7 @@ private fun AppleUpdateScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     BasicText(
-                        text = "安装包来自 GitHub Releases（${GitHubUpdater.REPO_FULL_NAME}）。下载后会校验包名与 versionCode，确认是更高版本后再交给系统安装。",
+                        text = "安装包来自 GitHub Releases（${GitHubUpdater.REPO_FULL_NAME}）。优先读取 Release 随附的 latest.json，不占用 GitHub API 配额；下载后校验长度、SHA-256、包名与 versionCode。",
                         style = AppleType.footnote.copy(color = palette.secondaryLabel),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -607,7 +607,7 @@ private fun MiuixUpdateScreen(
                     MiuixText(text = "v${installed.versionName}", color = colors.onSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     MiuixText(
-                        text = "从 GitHub Releases 检查 ${GitHubUpdater.REPO_FULL_NAME} 的最新版本。",
+                        text = "通过 GitHub Release 更新清单检查 ${GitHubUpdater.REPO_FULL_NAME} 的最新版本。",
                         color = colors.onSurfaceVariantSummary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
@@ -798,7 +798,7 @@ private fun MiuixUpdateScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     MiuixText(
-                        text = "安装包来自 GitHub Releases（${GitHubUpdater.REPO_FULL_NAME}）。下载后会校验包名与 versionCode，确认是更高版本后再交给系统安装。",
+                        text = "安装包来自 GitHub Releases（${GitHubUpdater.REPO_FULL_NAME}）。优先读取 Release 随附的 latest.json，不占用 GitHub API 配额；下载后校验长度、SHA-256、包名与 versionCode。",
                         color = colors.onSurfaceVariantSummary,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

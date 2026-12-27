@@ -16,8 +16,8 @@ android {
         applicationId = "com.dafeiyu.bills"
         minSdk = 31
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.5.1"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -80,6 +80,8 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol-android:0.9.5-rc06")
     implementation("io.github.neoruaa.glasmio:glasmio-ui:0.1.7")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 
